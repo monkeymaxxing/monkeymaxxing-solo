@@ -167,6 +167,12 @@ type each secret at a hidden prompt in your own terminal.
   the [platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/tree/main/migrations),
   and add-on recipes for extra services and MMWatchdog check packs.
 
+## New releases and security fixes
+
+To hear about new releases and security fixes for Solo, and about new
+videos, sign up for
+[Monkeymaxxing updates by email](https://monkeymaxxing.com/updates/).
+
 ## Running the tests
 
 ```sh

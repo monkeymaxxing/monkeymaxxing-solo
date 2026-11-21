@@ -145,6 +145,9 @@ the live screen.
 
    Your one regular duty: once a week, say "Do the weekly system review." It takes about 10 minutes.
    Your settings and what to ask me are in the README of acme_systems at GitHub.
+
+   New releases, security fixes, and videos come by email. Sign up for Monkeymaxxing updates:
+   https://monkeymaxxing.com/updates/
    ```
 
 ## If something is different
@@ -166,6 +169,11 @@ the live screen.
 but it cannot say that the server itself froze. The outside alarm runs in
 Cloudflare, so it alerts when `solo01` goes silent or the site stops
 answering from the internet.
+
+**The finish screen names Monkeymaxxing updates.** A security fix for Solo
+helps only a person who hears about the fix. The person reads the finish
+screen, and may never read Solo's own README, so the signup address is on
+that screen.
 
 **The site goes live before alerts.** A person can see the site before
 signing up anywhere else, and the alert keys never block going live.
