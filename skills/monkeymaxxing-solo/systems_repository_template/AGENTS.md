@@ -182,10 +182,10 @@ of `playbooks/solo_server.yml`: one in `database_passwords` and one in
 | The laptop is lost or stolen | [Rebuild solo01 on a new server](operating_procedures/rebuild_solo01_on_a_new_server.md) from a new laptop, then [Rotate a secret](operating_procedures/rotate_a_secret.md) for every key in the vault |
 | Rows were deleted or changed by mistake, or the database is damaged | [Recover lost rows from backups](operating_procedures/recover_lost_rows_from_backups.md) |
 | A secret leaked, a person who knew one left, or a company asks for a new key | [Rotate a secret](operating_procedures/rotate_a_secret.md) |
-| MMWatchdog or the weekly review says that a reboot waits | [Reboot after updates](operating_procedures/reboot_after_updates.md) |
-| Once a week, or the person asks "how is my system?" | [Do the weekly system review](operating_procedures/do_the_weekly_system_review.md) |
+| MMWatchdog or a review says that a reboot waits | [Reboot after updates](operating_procedures/reboot_after_updates.md) |
+| The person asks "Review my system" or "how is my system?" | [Review the system](operating_procedures/review_the_system.md) |
 | You meet this system for the first time, or the person asks what to change | [Assess a running system](operating_procedures/assess_a_running_system.md) |
-| A new Solo version is out, or the template changed since `solo_commit` | [Upgrade to a new Solo version](operating_procedures/upgrade_to_a_new_solo_version.md) |
+| The person asks to upgrade, or a new Solo version fixes a flaw that attackers exploit | [Upgrade to a new Solo version](operating_procedures/upgrade_to_a_new_solo_version.md) |
 
 ## Using a recipe
 
@@ -263,9 +263,11 @@ in the order the system is built. `state: open` is not proven yet,
 `state: done` passed its verification, and `state: deviated` differs from
 the design, with the reason in `deviation`. An item with
 `part: later_when_it_happens` waits for an event, such as the first
-rollback, and is no gap in the setup. When `verified_at` is older than
-`verify_again_every`, the item counts as open again: the weekly review
-checks it.
+rollback, and is no gap in the setup. An item stays `done` once its
+verification passed: no item expires. A person whose own rules require a
+check again after a time, such as a yearly secret rotation for an audit,
+adds `verify_again_every` to that item, such as `verify_again_every: 12
+months`; when `verified_at` is older, the item counts as open again.
 
 The item names, `last_result`, and `deviation` are read by the person, so
 write them in the person's words.
@@ -281,7 +283,7 @@ contract, so the apps move with no change: the same `Containerfile`,
 migrate, web, and jobs commands. The move is a new Stack system beside
 `solo01`, built with the Monkeymaxxing Stack skill, followed by a move of
 the database. Tell the person the reason that applies, in one line, when
-the weekly review finds it. Never start the move without the person's
+a review or an alert shows it. Never start the move without the person's
 request.
 
 ## Custom extensions

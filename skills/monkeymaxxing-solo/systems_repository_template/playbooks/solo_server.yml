@@ -318,8 +318,8 @@ fleet_stages:
                     problems.append('apps.%s.health_url_path "%s" must start with a slash, such as /health.' % (name, app['health_url_path']))
                 if name not in tags:
                     problems.append('deployed_image_tags in inventories/servers.yml has no tag for %s.' % name)
-                elif not re.fullmatch(r'[0-9a-f]{40}', str(tags[name])):
-                    problems.append('the deployed image tag of %s is "%s". Use the full Git commit of the app, 40 lowercase hexadecimal characters, so that one tag always names one image.' % (name, tags[name]))
+                elif not re.fullmatch(r'[0-9a-f]{40}(-rebuilt-[0-9]+)?', str(tags[name])):
+                    problems.append('the deployed image tag of %s is "%s". Use the full Git commit of the app, 40 lowercase hexadecimal characters, optionally followed by -rebuilt-<digits>, so that one tag always names one image.' % (name, tags[name]))
                 if name not in hosts or not re.fullmatch(r'[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+', str(hosts.get(name, ''))):
                     problems.append('public_host_names in inventories/servers.yml has no valid host name for %s, such as shop.acme.com.' % name)
                 if 'R2_BUCKET' in app['env']:

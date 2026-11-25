@@ -1,5 +1,10 @@
 # Upgrade to a new Solo version
 
+A stable system upgrades only for a reason: a flaw that attackers exploit,
+support that ends, or something the person needs. Otherwise it stays on
+the version it has. You know the end-of-support dates of the Debian
+release, Postgres, and the pinned programs, and raise one when it matters.
+
 **When:** a new Solo release is out, or the template in the installed skill
 changed since `solo_commit` in `monkeymaxxing_solo_checklist.yml`, and the
 person asks to upgrade.

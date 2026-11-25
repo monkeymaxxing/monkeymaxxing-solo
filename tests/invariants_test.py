@@ -7,9 +7,11 @@ addresses in live settings, every file a playbook or role names present, and
 nothing from a private lab in a public repository.
 """
 
+import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -98,7 +100,7 @@ class SoftwarePinsTest(unittest.TestCase):
 
     def test_the_programs_are_the_ones_the_stack_v0_3_0_was_tested_with(self):
         self.assertEqual(sorted(self.software), ["doubleshell", "mmwatchdog", "mmx"])
-        self.assertEqual({name: pin["version"] for name, pin in self.software.items()}, {"mmx": "0.2.0", "doubleshell": "0.1.2", "mmwatchdog": "0.1.3"})
+        self.assertEqual({name: pin["version"] for name, pin in self.software.items()}, {"mmx": "0.2.0", "doubleshell": "0.1.2", "mmwatchdog": "0.4.0"})
 
     def test_every_pin_has_a_real_checksum_and_an_address_that_names_its_version(self):
         for name, pin in self.software.items():
@@ -175,6 +177,20 @@ class SettingsAndInventoryTest(unittest.TestCase):
         self.assertEqual(sorted(tags), ["shop"])
         self.assertEqual(sorted(hosts), ["shop"])
         self.assertRegex(tags["shop"], r"^[0-9a-f]{40}$")
+
+    @unittest.skipUnless(shutil.which("jq"), "find_live_web_ports needs jq")
+    def test_find_live_web_ports_takes_a_rebuilt_tag_and_refuses_a_short_one(self):
+        program = TEMPLATE / "roles" / "apps_and_tunnel" / "files" / "find_live_web_ports"
+        apps = json.dumps({"shop": {"image": "ghcr.io/example-owner/shop", "web_port_a": 8001, "web_port_b": 8002}})
+        commit = "3f2a1c97d4e85b60a1c2d3e4f5061728394a5b6c"
+        def run(tag):
+            environment = dict(os.environ, APPS=apps, DEPLOYED_IMAGE_TAGS=json.dumps({"shop": tag}))
+            return subprocess.run(["bash", str(program)], env=environment, capture_output=True, text=True)
+        rebuilt = run(commit + "-rebuilt-2")
+        self.assertEqual(rebuilt.returncode, 0, rebuilt.stderr)
+        self.assertEqual(json.loads(rebuilt.stdout)["new_web_containers"]["shop"]["image"], "ghcr.io/example-owner/shop:" + commit + "-rebuilt-2")
+        for refused in (commit[:12], commit + "-rebuilt-", commit + "-latest"):
+            self.assertEqual(run(refused).returncode, 1, refused)
 
     def test_ssh_goes_through_doubleshell_to_the_wireguard_address(self):
         config = read(TEMPLATE / "ssh" / "config")

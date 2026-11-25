@@ -15,8 +15,9 @@ vars:
   wireguard_listen_port: 51820
 
   # Requested image tags. A tag is the app's full Git commit, 40 lowercase
-  # hexadecimal characters: one tag then always names one image. The playbooks
-  # refuse any other tag. deploy runs when you change a tag here and commit.
+  # hexadecimal characters, optionally followed by -rebuilt-<digits> for a
+  # rebuild of the same commit, such as on a patched base image: one tag then
+  # always names one image. The playbooks refuse any other tag. deploy runs when you change a tag here and commit.
   deployed_image_tags:
     shop: "3f2a1c97d4e85b60a1c2d3e4f5061728394a5b6c"
   # The public host name of each app, served through the Cloudflare Tunnel.

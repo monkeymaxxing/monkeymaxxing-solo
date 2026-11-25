@@ -102,18 +102,21 @@ check_groups:
         apt_security_updates:
           fail_when: a_security_update_waits_to_be_installed
         alert_severity: warn
-      # No server reboots by itself. During your weekly maintenance window
-      # (maintenance_window in mmx_project_settings.yml), you run
-      # playbooks/reboot_after_updates.yml, which reboots solo01 when an
-      # update asks for it. On Debian, unattended-upgrades' kernel hook
-      # writes /var/run/reboot-required for a new kernel. A reboot can
-      # therefore wait a week. no_reboot_waits warns after 8 days of needing
-      # a reboot: one week plus a day of slack.
+      # No server reboots by itself: solo01 is the only server, so each
+      # reboot takes the site down for about a minute. On Debian,
+      # unattended-upgrades' kernel hook writes /var/run/reboot-required for
+      # a new kernel. A person runs playbooks/reboot_after_updates.yml in a
+      # maintenance window (maintenance_window in mmx_project_settings.yml).
+      # no_reboot_waits warns after 30 days of needing a reboot. Reason for
+      # 30 days: a routine kernel update is no emergency, so a reminder
+      # about once a month is enough. A kernel flaw that attackers exploit
+      # does not wait for the reminder: known_exploited_flaws below warns
+      # about it within about 12 hours after the flaw enters CISA's list.
       no_reboot_waits:
         reboot_after_updates:
           fail_when: the_node_must_reboot_to_use_installed_updates
         alert_severity: warn
-        alert_after_failing_for: 8d
+        alert_after_failing_for: 30d
       # Solo supports a Debian release only while Debian's security team gives
       # the release regular security support, which ends about one year after
       # the next Debian release. The warning comes 180 days before that
@@ -138,7 +141,10 @@ check_groups:
       # known_exploited_flaws warns because the check cannot tell which flaws
       # reach solo01. Read the alert's package and decide: a flaw in OpenSSH
       # or in the running kernel that a waiting reboot fixes deserves a fix
-      # the same day.
+      # the same day. MMWatchdog leaves out a flaw that Debian's security
+      # team rates unimportant for the package, so such a flaw on a new
+      # Debian 13 server sends no warning; the check's message names each
+      # flaw left out.
       known_exploited_flaws:
         known_exploited_vulnerabilities_in_installed_packages:
           fail_when: an_installed_package_is_affected

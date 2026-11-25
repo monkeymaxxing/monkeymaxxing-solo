@@ -109,7 +109,7 @@ tells the person nothing.
   | image, image tag, commit ID | "your app's packaged version"; "your newest version" |
   | HTTP 200, a status code | "your site answers" |
   | restore check, before it is explained | "the restore test, a weekly check that your backups really restore" |
-  | weekly review, before it is explained | "the weekly system review, a short weekly check of alerts, updates and backups that you and I do together" |
+  | system review, before it is explained | "a system review, a short look at alerts, updates and backups that I do when you ask" |
   | pgBackRest, WAL, archive | "your backups" |
   | Bucket Lock | "a lock that keeps each backup for 14 days, so nobody who breaks into your server can delete it" |
   | outside alarm, Worker, dead man's switch | "the outside alarm, a small program in your Cloudflare account that alerts you when your server goes silent" |
@@ -253,7 +253,7 @@ documentation.
 | WireGuard | The encrypted private network between the laptop and `solo01`. |
 | Operating procedure | A tested file of steps for a planned change or recovery, in `operating_procedures/`. |
 | Checklist | `monkeymaxxing_solo_checklist.yml`: each item's state (`done`, `open`, or `deviated`) and its evidence. |
-| Weekly system review | The weekly check of alerts, waiting updates, the restore test's result, and due checklist items ([Do the weekly system review](operating_procedures/do_the_weekly_system_review.md)). |
+| System review | A look, on the person's request, at the alerts, a waiting reboot, the restore test's result, and open checklist items ([Review the system](operating_procedures/review_the_system.md)). |
 | Maintenance window | The person's weekly UTC hour (`maintenance_window` in `mmx_project_settings.yml`) for reboots. |
 | Alert pause | MMWatchdog's own maintenance, during a reboot, so the reboot sends no false alert. Say "alert pause" so the pause is not confused with the maintenance window. |
 | MMWatchdog | The program on `solo01` that checks disks, memory, services, Postgres, backups, security updates, and known exploited flaws, and alerts the person. |

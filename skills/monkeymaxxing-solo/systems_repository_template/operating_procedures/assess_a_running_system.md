@@ -14,8 +14,8 @@ with its reason.
 1. **Read the repository.** `AGENTS.md`, `README.md`,
    `mmx_project_settings.yml`, `inventories/servers.yml`, and
    `monkeymaxxing_solo_checklist.yml`. Note the apps, their addresses,
-   `solo_version`, `solo_commit`, and every item that is `open`,
-   `deviated`, or due again.
+   `solo_version`, `solo_commit`, and every item that is `open` or
+   `deviated`.
 
 2. **Check the laptop's tools and access.** The pinned `mmx`, `doubleshell`,
    and `set-up-solo-services` are in `~/.local/bin`, the vault passphrase
@@ -29,12 +29,13 @@ with its reason.
    before you run anything.
 
 4. **Check the health.** Follow steps 1 to 3 of
-   [Do the weekly system review](do_the_weekly_system_review.md).
+   [Review the system](review_the_system.md).
 
 5. **Recommend.** At most three changes, most important first, each in one
    or two lines with its reason, such as an `open` checklist item, a new
-   Solo version, a reason to move to the Monkeymaxxing Stack from
-   `what_solo_leaves_out`, or a disk near full. When nothing needs a
+   Solo version that fixes a flaw attackers exploit, a reason to move to
+   the Monkeymaxxing Stack from `what_solo_leaves_out`, or a disk near
+   full. When nothing needs a
    change, say so.
 
    **Check:** the person chose what to do. Follow the operating procedure

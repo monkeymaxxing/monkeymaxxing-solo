@@ -42,6 +42,7 @@ Cloudflare (free plan): your domain, a cache, an attack filter, a private tunnel
   answering from the internet.
 - **Security updates** install every day. `solo01` never reboots by
   itself: your coding agent reboots it in your weekly maintenance window.
+  MMWatchdog reminds you when a reboot has waited 30 days.
 
 ## Links
 
@@ -63,7 +64,7 @@ Ask in your own words, from your laptop. For example:
 - "Add my second app to the server."
 - "Someone deleted orders an hour ago. Get them back."
 - "The server is dead." or "Move the server to a bigger one."
-- "Do the weekly system review."
+- "Review my system."
 - "Rotate the Stripe key."
 
 ## When something fails
@@ -78,11 +79,13 @@ Ask in your own words, from your laptop. For example:
 | Data is deleted by mistake | The backups can bring the database back to any moment of the last 21 days. | Ask your agent, and say when the mistake happened. |
 | Your laptop is lost | Your vault passphrase is in your password manager, and this repository is at GitHub. | Ask your agent, on a new laptop, to rebuild `solo01` and change every secret. |
 
-## Your weekly duty
+## Your regular duties
 
-Once a week, you and your coding agent do the weekly system review, about
-10 minutes: the week's alerts, waiting updates and reboots, the restore
-test's result, and what else is due. Say "Do the weekly system review."
+None. Every check that fails alerts you, so a healthy system needs nothing
+from you. When you want a look, say "Review my system": your coding agent
+reports the alerts since the last review, a waiting reboot, the restore
+test's result, and whether Solo still fits, in about 10 minutes. Once a
+month is a good habit, and never required.
 
 ## When to move to the Monkeymaxxing Stack
 

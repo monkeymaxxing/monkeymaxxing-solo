@@ -9,8 +9,8 @@ Monkeymaxxing Solo is a skill for your coding agent, such as Claude Code,
 Codex, or Gemini. You tell the agent "Set up Monkeymaxxing Solo for my
 app." The agent gets your app ready, connects to one plain Debian 13 server
 that you create at any company, puts Cloudflare in front of it, and runs
-it for you afterwards: releases, rollbacks, recovery, and a short weekly
-review. The setup takes under an hour, and about 15 minutes of it is you.
+it for you afterwards: releases, rollbacks, recovery, and a review when
+you ask for one. The setup takes under an hour, and about 15 minutes of it is you.
 
 Solo is made for solo founders and side projects. It uses the same tools
 and the same app contract as the Monkeymaxxing Stack, compressed onto one
@@ -134,7 +134,7 @@ Then start a new session of your agent in your app's folder and say:
   what it costs.
 - **Later:** "Deploy the newest version of shop", "Roll shop back", "Add
   my second app", "Someone deleted orders an hour ago. Get them back.",
-  "Move the server to a bigger one", or "Do the weekly system review."
+  "Move the server to a bigger one", or "Review my system."
 
 **Use only a coding agent you trust.** It gets full control of your
 server. Your agent never asks you to paste a secret into the chat: you

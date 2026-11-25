@@ -138,7 +138,8 @@ The map gives the times. When the person asks for more, say:
 > take days.
 >
 > After the four parts, your site is live, alerts reach your phone, and
-> your backups are proven to restore. Then you have one regular duty: once
-> a week, you and I do the weekly system review, about 10 minutes.
+> your backups are proven to restore. Then you have no regular duty: the
+> server alerts you when something needs you, and you can ask me to
+> review the system whenever you like.
 
 Next: [Answer two questions](01_answer_two_questions.md).

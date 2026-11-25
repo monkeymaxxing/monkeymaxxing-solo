@@ -1,11 +1,13 @@
 # Reboot after updates
 
-**When:** MMWatchdog's security update check, or the weekly system review,
-says that `solo01` waits for a reboot, such as after a new Linux kernel.
+**When:** `solo01` waits for a reboot, such as after a new Linux kernel.
+MMWatchdog's check `security_updates/no_reboot_waits` reminds the person
+after the reboot has waited 30 days; [Review the system](review_the_system.md)
+also shows a waiting reboot.
 
 **What this does:** `playbooks/reboot_after_updates.yml` reboots `solo01`
 inside the weekly maintenance window, pauses MMWatchdog's alerts for the
-reboot, and waits until Postgres, Caddy, the tunnel, each app, and
+reboot without a message about the pause, and waits until Postgres, Caddy, the tunnel, each app, and
 MMWatchdog work again. `solo01` never reboots by itself. The site is down
 for under a minute, because `solo01` is the only server.
 
@@ -59,3 +61,9 @@ With yes: `mmx run reboot_after_updates --var reboot_outside_the_maintenance_win
 
 **A chosen time.** One server means every reboot is a short outage, so it
 happens when the person's users are away, and never by surprise.
+
+**A reminder after 30 days, not every week.** A routine kernel update is
+no emergency, so a waiting reboot reminds the person about once a month.
+A kernel flaw that attackers exploit is different: MMWatchdog's
+`known_exploited_flaws` warns about it within hours, and
+[A reboot that cannot wait](#a-reboot-that-cannot-wait) applies.

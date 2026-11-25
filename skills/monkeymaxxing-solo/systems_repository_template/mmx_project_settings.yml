@@ -31,10 +31,12 @@ vars:
   # fixed: the restore check needs a recent full backup.
   weekly_work_day: sunday
   # The weekly window for planned reboots (playbooks/reboot_after_updates.yml).
-  # No server reboots by itself. starts_at is UTC. length_minutes: 60 by
-  # default, from 30 to 1440. Reason for at least 30: a reboot and the
-  # server's checks after it take several minutes. Reason for at most 1440:
-  # a window longer than a day is no longer a quiet time you chose.
+  # No server reboots by itself. A waiting reboot can wait for a window:
+  # MMWatchdog reminds you after it has waited 30 days. starts_at is UTC.
+  # length_minutes: 60 by default, from 30 to 1440. Reason for at least 30:
+  # a reboot and the server's checks after it take several minutes. Reason
+  # for at most 1440: a window longer than a day is no longer a quiet time
+  # you chose.
   maintenance_window:
     weekday: tuesday
     starts_at: "21:00"
@@ -137,7 +139,7 @@ vars:
   # The pinned release of each program the server downloads or your laptop
   # installs. A SHA-256 of zeros marks a copy of a checkout that is not a
   # release: playbooks/solo_server.yml refuses it before it changes anything.
-  # These are the releases the Monkeymaxxing Stack v0.3.0 was tested with.
+  # These are the releases the Monkeymaxxing Stack v0.7.1 was tested with.
   solo_software:
     mmx:
       version: "0.2.0"
@@ -157,9 +159,9 @@ vars:
         macos-amd64: "4569d405dfc8e4edfcd6b3457728b76717a6f64ab6f7e0c560d561513df522f7"
         macos-arm64: "f6aa2793ac27f4d05523a8dfe07f65be7b0fda387a08385947ea99e90b601110"
     mmwatchdog:
-      version: "0.1.3"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.1.3/mmwatchdog-0.1.3-linux-amd64.tar.gz
-      sha256: "20f71ca17974e96fb7a04ba68ca82a1862b02df45cae7ed4fee5fe515b33c948"
+      version: "0.4.0"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.4.0/mmwatchdog-0.4.0-linux-amd64.tar.gz
+      sha256: "44d27911297c02c0667592aa8fabf351f79f7ad33dc243a1d0691d404f759a90"
 
   # Plain Postgres from Debian 13, one cluster named main. Debian 13 ships
   # Postgres 17, supported with security fixes until November 2029. A major

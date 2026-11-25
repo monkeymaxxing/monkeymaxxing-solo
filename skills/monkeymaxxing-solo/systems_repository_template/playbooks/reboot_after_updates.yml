@@ -1,8 +1,8 @@
 # Reboots solo01 when installed updates need a reboot, inside the weekly
 # maintenance window you chose (maintenance_window in mmx_project_settings.yml),
 # then waits until solo01 does its work again. No server reboots by itself:
-# you or your coding agent run it, usually once a week, after MMWatchdog's
-# security_updates checks or the weekly review show that a reboot waits.
+# you or your coding agent run it when a reboot waits, which MMWatchdog's
+# check security_updates/no_reboot_waits reminds you of after 30 days.
 #
 #   mmx run reboot_after_updates
 #
@@ -82,8 +82,10 @@ fleet_stages:
   # run waits for solo01, plus a margin: the come-back wait, then the wait
   # below for solo01's checks (5 minutes), plus 2 minutes: 10 minutes by
   # default. A run that fails or dies leaves the alerts paused no longer than
-  # it would have waited. The outside alarm needs no pause: its delay is at
-  # least 3 minutes and solo01 checks in again at boot.
+  # it would have waited. A planned reboot needs no message of its own, so
+  # the pause's start and end send none (--without-maintenance-on-and-off-alerts).
+  # The outside alarm needs no pause: its delay is at least 3 minutes and
+  # solo01 checks in again at boot.
   - id: reboot_solo01
     nodes: solo_server
     when: "{{ .outputs.find_whether_a_reboot_waits_and_may_run_now[.node.name].the_reboot_may_run_now }}"
@@ -94,7 +96,7 @@ fleet_stages:
           changes:
             - id: hold_the_alerts_of_the_server
               shell:
-                script: '/usr/local/bin/mmwatchdog maintenance on --every-check-group --for "$(( ${COME_BACK_WAIT%m} + 7 ))m" --reason "reboot_after_updates: waits $COME_BACK_WAIT for the server to come back"'
+                script: '/usr/local/bin/mmwatchdog maintenance on --every-check-group --for "$(( ${COME_BACK_WAIT%m} + 7 ))m" --reason "reboot_after_updates: waits $COME_BACK_WAIT for the server to come back" --without-maintenance-on-and-off-alerts'
                 env:
                   COME_BACK_WAIT: "{{ .vars.come_back_wait_after_a_reboot }}"
           on_failure:

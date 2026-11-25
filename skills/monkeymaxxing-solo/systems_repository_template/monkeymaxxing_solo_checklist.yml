@@ -13,8 +13,13 @@
 # setup: the first rollback, the first weekly restore check, or a secret
 # rotation. A later item that stays open is no gap in the setup.
 #
-# An item becomes done only after its verification passed. When verified_at
-# is older than verify_again_every, the item counts as open again.
+# An item becomes done only after its verification passed, and stays done:
+# the template has no item that expires. A person whose own rules require a
+# check again after a time, such as a yearly secret rotation for an audit,
+# adds verify_again_every to that item, such as verify_again_every: 12 months;
+# when verified_at is older, the item counts as open again. Reason for no
+# expiry: every check that fails already alerts, so re-stamping a passing
+# item adds work and no protection.
 
 solo_version: "0.1.0"
 # solo_commit records the commit of the Monkeymaxxing Solo repository from
@@ -190,7 +195,6 @@ items:
       its repo1-cipher-type is aes-256-cbc. `pgbackrest check` passes, so
       archive-push reaches the bucket. MMWatchdog's backups and
       write_ahead_log_archiving checks pass.
-    verify_again_every: 7d
   - id: the_bucket_lock_stops_deleting_backups
     title: The R2 bucket's lock rules keep each backup for 14 days, and solo01's key cannot remove them
     state: open
@@ -213,7 +217,6 @@ items:
       /var/lib/solo-restore-check/last-result.json says "result": "passed"
       with every app's restore_drill_check_queries answered true. The check
       stopped its throwaway Postgres and removed its scratch directory.
-    verify_again_every: 8d
   - id: a_restore_to_a_point_in_time_works
     title: restore_database brings the database back, to the newest data or to a chosen time
     state: open
@@ -312,7 +315,7 @@ items:
       a new Debian 13 server, first-boot WireGuard, `mmx run restore_database`,
       then `mmx run solo_server`.
   - id: planned_reboots_run_inside_the_maintenance_window
-    title: reboot_after_updates reboots solo01 inside the weekly window and waits until it works
+    title: reboot_after_updates reboots solo01 inside the maintenance window and waits until it works
     state: open
     part: later_when_it_happens
     waits_for: the first time installed updates ask for a reboot
@@ -321,7 +324,6 @@ items:
       `mmx run reboot_after_updates` rebooted solo01 inside the window, then
       Postgres, Caddy, the tunnel connector, each app and MMWatchdog worked
       again, and /var/run/reboot-required is gone.
-    verify_again_every: 8d
   - id: a_secret_rotation_reaches_the_server
     title: A rotated secret reaches the server and the old value stops working
     state: open

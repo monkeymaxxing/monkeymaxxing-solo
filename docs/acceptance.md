@@ -9,8 +9,9 @@ Every change to Monkeymaxxing Solo must preserve these required outcomes.
 3. **Multi-app support:** One `solo01` server supports one or more apps in `apps.<app>`, each with its own Postgres database, containers, and Cloudflare route.
 4. **Offsite locked backups and proven recovery:** `pgBackRest` archives WAL continuously and takes nightly backups to Cloudflare R2 encrypted with `aes-256-cbc` under a 14-day R2 Bucket Lock. The weekly local restore check restores the latest backup into a throwaway Postgres on a private Unix socket (no network port, no download), verifies each app's check query, and cleans up.
 5. **Local and outside monitoring:** Standalone `MMWatchdog` monitors disks, memory, systemd units, Postgres, backups, security updates, and CISA actively exploited CVEs. The Cloudflare Worker outside alarm fires held alerts when check-ins stop or when an app's `/health` fails consecutive edge probes, and notifies on recovery.
-6. **Secrets stay out of AI chat:** Secrets are entered through a hidden local prompt directly into the encrypted MMX vault (`secrets_vault.age`) and never printed to stdout or pasted into coding-agent conversations.
-7. **Rebuildable from Git and R2:** Every change to `solo01` is a commit in the private systems repository; a lost server can be replaced with a fresh Debian 13 VPS rebuilt from Git and restored from R2 backups.
+6. **Quiet operations:** A new Debian 13 server raises no `known_exploited_flaws` warning for a flaw that Debian rates `unimportant`. `solo01` never reboots by itself, and a waiting reboot reminds the person after 30 days. No review or checklist item is due on a schedule; the person asks for a review when they want one.
+7. **Secrets stay out of AI chat:** Secrets are entered through a hidden local prompt directly into the encrypted MMX vault (`secrets_vault.age`) and never printed to stdout or pasted into coding-agent conversations.
+8. **Rebuildable from Git and R2:** Every change to `solo01` is a commit in the private systems repository; a lost server can be replaced with a fresh Debian 13 VPS rebuilt from Git and restored from R2 backups.
 
 ## Explicit exclusions (handled by the Monkeymaxxing Stack)
 

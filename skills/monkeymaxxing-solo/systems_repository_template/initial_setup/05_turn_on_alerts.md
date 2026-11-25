@@ -124,8 +124,8 @@ the live screen.
    `part: setup` item is now `done` or `deviated`. Fill the lines marked
    "the setup fills it" in `README.md`: the site's addresses, the
    repository's link, the app's Actions page, the company's console, the
-   alert channel, and the next actions with dates, such as the first weekly
-   system review. Commit ("The setup is finished") and push.
+   alert channel, and the next actions with dates, such as the first
+   weekly local restore check. Commit ("The setup is finished") and push.
 
    **Check:** `grep -n 'the setup fills it' README.md` lists nothing, and
    every `part: setup` item is `done` or `deviated`.
@@ -143,7 +143,8 @@ the live screen.
    Your site is live at https://example.org.  Alerts reach your phone, your backups are locked
    in Cloudflare, and the restore test passed.
 
-   Your one regular duty: once a week, say "Do the weekly system review." It takes about 10 minutes.
+   You have no regular duty: your server alerts you when something needs you.
+   To take a look anytime, say "Review my system." It takes about 10 minutes.
    Your settings and what to ask me are in the README of acme_systems at GitHub.
 
    New releases, security fixes, and videos come by email. Sign up for Monkeymaxxing updates:
