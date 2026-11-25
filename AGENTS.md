@@ -1,5 +1,13 @@
 # AGENTS.md — monkeymaxxing-solo
 
+## Product goal
+
+A solo founder's coding agent puts one or more web apps into production on a
+single ~$6/month Debian server and two accounts (any server provider + free
+Cloudflare) in under an hour (~15 minutes of human time)—with zero decision
+fatigue, quiet operations, and a clean upgrade path to the Monkeymaxxing Stack
+with no app rewrite.
+
 This repository holds **Monkeymaxxing Solo**: the coding-agent skill, single-server systems repository template, Cloudflare Worker outside alarm, and local setup helper for running one or more web apps on a single Debian server behind Cloudflare.
 
 ## Owning documents
