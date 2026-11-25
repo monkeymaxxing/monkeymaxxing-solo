@@ -546,6 +546,21 @@ node_tasks:
       name: "{{ .web_container.key }}-web-{{ .web_container.value.web_port }}.container"
       state: file_and_service_removed_named_volumes_kept
 
+  # If an old web container ignored SIGTERM and was killed after 30 seconds,
+  # systemd keeps a failed state for the removed unit until reset, which
+  # triggers a false MMWatchdog alert. Clearing any failed state keeps deploys
+  # quiet.
+  - id: clear_the_failed_state_of_each_removed_old_web_container
+    when: {not: "{{ .vars.live_release_runs }}"}
+    loop: "{{ .inputs.live_web_containers }}"
+    as: web_container
+    shell:
+      script: systemctl reset-failed "$UNIT" 2>/dev/null || true
+      dryrun: "true"
+      env:
+        UNIT: "{{ .web_container.key }}-web-{{ .web_container.value.web_port }}.service"
+      changed_when: false
+
   # Outside a deploy, each app's port that Caddy does not send requests to
   # runs no web container. This removes a new web container left by a deploy
   # that stopped before the Caddy switch.

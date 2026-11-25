@@ -177,7 +177,11 @@ def post_to_the_worker(settings, path, body_text):
         settings["worker_url"].rstrip("/") + path,
         data=body_text.encode("utf-8"),
         method="POST",
-        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+        headers={
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json",
+            "User-Agent": "monkeymaxxing-solo-check-in",
+        },
     )
     try:
         with urllib.request.urlopen(http_request, timeout=ANSWER_TIME_LIMIT_SECONDS) as answer:

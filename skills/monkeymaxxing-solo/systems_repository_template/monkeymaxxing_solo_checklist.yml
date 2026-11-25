@@ -26,7 +26,8 @@ solo_version: "0.1.0"
 # which the coding agent copied the system's files. The coding agent records
 # the commit during the initial setup and with each new version. A copy can
 # come from a commit between two tagged versions, so solo_version alone
-# cannot identify the copied files.
+# cannot identify the copied files. When the skill was copied without .git,
+# record the release tag, such as v0.1.0.
 solo_commit: ""
 
 # What each app provides so it runs on solo01 and, later, on the Monkeymaxxing

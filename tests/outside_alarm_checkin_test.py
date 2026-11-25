@@ -8,7 +8,7 @@ with sample settings and sample secrets for each alert destination kind
 (Pushover, Slack, Discord, Telegram, webhook), with and without health
 checks, and passes every payload through the Worker's real checkCheckIn()
 with node. It also sends one check-in to a local stand-in for the Worker, to
-check the address, the Authorization header and the exit codes.
+check the address, the Authorization and User-Agent headers and the exit codes.
 
 Needs node 22.15 or newer (the same as worker/solo_outside_alarm_worker_test.mjs).
 """
@@ -92,7 +92,12 @@ class FakeWorker(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("utf-8")
-        FakeWorker.received.append({"path": self.path, "authorization": self.headers.get("Authorization"), "body": body})
+        FakeWorker.received.append({
+            "path": self.path,
+            "authorization": self.headers.get("Authorization"),
+            "user_agent": self.headers.get("User-Agent"),
+            "body": body,
+        })
         answer = json.dumps({"stored": True}).encode("utf-8")
         self.send_response(FakeWorker.answer_status)
         self.send_header("Content-Type", "application/json")
@@ -232,6 +237,7 @@ class OutsideAlarmCheckInTest(unittest.TestCase):
         received = FakeWorker.received[0]
         self.assertEqual(received["path"], "/check-in")
         self.assertEqual(received["authorization"], "Bearer sample-check-in-token")
+        self.assertEqual(received["user_agent"], "monkeymaxxing-solo-check-in")
         self.assertEqual(check_with_the_worker(received["body"]), {"ok": True, "held_messages": 1, "health_checks": 2})
         # --send-test refreshes /check-in first so the Worker holds the latest
         # alert settings, then posts /send-test.
@@ -239,7 +245,9 @@ class OutsideAlarmCheckInTest(unittest.TestCase):
         self.assertEqual(run_script(settings, "--send-test").returncode, 0)
         self.assertEqual([item["path"] for item in FakeWorker.received], ["/check-in", "/send-test"])
         self.assertEqual(FakeWorker.received[0]["authorization"], "Bearer sample-check-in-token")
+        self.assertEqual(FakeWorker.received[0]["user_agent"], "monkeymaxxing-solo-check-in")
         self.assertEqual(FakeWorker.received[1]["authorization"], "Bearer sample-check-in-token")
+        self.assertEqual(FakeWorker.received[1]["user_agent"], "monkeymaxxing-solo-check-in")
         # A Worker that refuses the check-in fails the service, so MMWatchdog sees it.
         FakeWorker.answer_status = 401
         refused = run_script(settings)

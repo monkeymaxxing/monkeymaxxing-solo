@@ -254,9 +254,20 @@ class WhatTheTemplateHoldsTest(unittest.TestCase):
 
     def test_sshd_listens_only_on_the_wireguard_address_with_key_only_root_login(self):
         role = read(TEMPLATE / "roles" / "base_server" / "main.yml")
-        for line in ("ListenAddress {{ .inputs.private_ip }}", "PermitRootLogin prohibit-password", "PasswordAuthentication no", "KbdInteractiveAuthentication no"):
+        for line in (
+            "ListenAddress {{ .inputs.private_ip }}",
+            "PermitRootLogin prohibit-password",
+            "PasswordAuthentication no",
+            "KbdInteractiveAuthentication no",
+            "name: ssh.socket",
+            "start_at_boot: false",
+        ):
             self.assertIn(line, role)
         self.assertEqual(role.count("ListenAddress"), 1)
+
+    def test_template_gitignore_ignores_mmx_run_history(self):
+        gitignore = read(TEMPLATE / ".gitignore").splitlines()
+        self.assertIn(".mmx/", gitignore)
 
     def test_nothing_runs_a_web_port_open_to_the_internet(self):
         role = read(TEMPLATE / "roles" / "apps_and_tunnel" / "files" / "Caddyfile")

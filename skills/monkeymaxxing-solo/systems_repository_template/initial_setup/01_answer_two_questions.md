@@ -239,10 +239,12 @@ Then ask the first question in the same reply.
    - `nightly_work_starts_at` (UTC), a time when most users are away, and
      `maintenance_window`, a weekday evening, both in the users' region.
      `weekly_work_day` keeps `sunday`.
-   - `solo_commit` in `monkeymaxxing_solo_checklist.yml`, from
-     `git -C TEMPLATE_DIRECTORY rev-parse HEAD` when the skill came from a
-     clone of Solo's repository. Without a clone, write the release's tag,
-     such as `v0.1.0`.
+   - `solo_commit` in `monkeymaxxing_solo_checklist.yml`: run
+     `git -C TEMPLATE_DIRECTORY rev-parse HEAD` if `TEMPLATE_DIRECTORY` is
+     inside a Git clone of Solo's repository. If the skill was copied
+     without `.git` (for example with `cp -R` or from a release archive),
+     write the release tag from `solo_version` in
+     `monkeymaxxing_solo_checklist.yml`, such as `v0.1.0`.
 
    Commit: "Start the systems repository from Monkeymaxxing Solo".
 

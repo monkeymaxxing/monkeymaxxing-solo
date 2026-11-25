@@ -263,7 +263,7 @@ the compact map in the same reply.
 
    cd ~/code/acme_systems
    export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
-   set-up-solo-services cloudflare --repo-dir . --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file SKILL_DIRECTORY/worker/solo_outside_alarm_worker.js > cloudflare_summary.json
+   set-up-solo-services cloudflare --repo-dir . --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js > cloudflare_summary.json
 
    Then say "done".  You can delete the key at Cloudflare afterwards: nothing keeps it.
    ```
@@ -272,10 +272,15 @@ the compact map in the same reply.
    `NAME=HOST:UPLOADS_BUCKET` item for each app, with the same names as
    `public_host_names` and `production_uploads_r2_bucket`, and
    `NAME=HOST` for an app with no uploads. `--backup-bucket` is a new
-   bucket for the backups only. `--worker-file` is the full path of
-   `worker/solo_outside_alarm_worker.js` beside the installed skill's
-   `SKILL.md`. The command prints its progress in the terminal and writes
-   the summary into `cloudflare_summary.json`.
+   bucket for the backups only. Replace
+   `~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js`
+   with the real path to `worker/solo_outside_alarm_worker.js` beside the
+   installed skill's `SKILL.md` (for example under
+   `~/.claude/skills/monkeymaxxing-solo`,
+   `~/.agents/skills/monkeymaxxing-solo`, or
+   `~/.gemini/skills/monkeymaxxing-solo`), and confirm the file exists
+   before you show the command. The command prints progress in the
+   terminal and writes the summary into `cloudflare_summary.json`.
 
    Then read `cloudflare_summary.json` and fill:
 

@@ -119,11 +119,21 @@ node_tasks:
             dryrun: sshd -t
             changed_when: false
       activate:
+        # Debian 13 enables socket activation (ssh.socket on 0.0.0.0:22), which
+        # ignores sshd_config's bind address. Stopping and disabling ssh.socket
+        # lets ssh.service bind only solo01's WireGuard address.
+        - id: stop_socket_activation_of_ssh_if_installed
+          when: {path_exists: /lib/systemd/system/ssh.socket}
+          systemd_service:
+            name: ssh.socket
+            state: stopped
+            start_at_boot: false
         - id: reload_sshd
           systemd_service:
             name: ssh
             state: running
-            refresh: reload
+            start_at_boot: true
+            refresh: restart
 
   # The firewall. The wg0 rule for SSH works before WireGuard exists, because
   # ufw matches an interface by name. MMX refuses a change that would leave

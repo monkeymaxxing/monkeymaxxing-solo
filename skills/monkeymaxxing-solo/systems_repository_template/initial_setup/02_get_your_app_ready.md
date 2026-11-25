@@ -38,7 +38,7 @@ already said that you read the app.
    | --- | --- |
    | Data only in Postgres and object storage | Uploads go to an R2 bucket through the S3 API, and sessions live in cookies or Postgres. Nothing writes lasting data to the local disk, a SQLite file, or a volume. `solo01` runs the app with a read-only disk, so a write fails at once. |
    | One `Containerfile` | One image builds from a `Containerfile` at the top of the app's repository. |
-   | `PORT` and a health URL | The web server listens on `PORT`, and a path such as `/health` answers HTTP 200 while the app and its database work, with no login. |
+   | `PORT` and a health URL | The web server listens on `PORT`, and a path such as `/health` answers HTTP 200 while the app and its database work, with no login. The web server stops cleanly within 30 seconds of `SIGTERM` (a Node app must handle `SIGTERM`). |
    | `WEB_CONCURRENCY` | The web server sizes its worker processes from `WEB_CONCURRENCY`. Puma, Gunicorn, and Uvicorn do this by themselves. |
    | Migrations that keep the running version working | One command runs the migrations. Each migration adds before it removes, and waits at most 5 seconds for a table lock. |
    | Background jobs from one command | One command starts the job worker, which stops within 30 seconds of the stop signal. An app with no jobs has none. |
