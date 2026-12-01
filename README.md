@@ -17,7 +17,7 @@ and the same app contract as the Monkeymaxxing Stack, compressed onto one
 server and two accounts: any server company, and Cloudflare's free plan.
 
 > [!NOTE]
-> **Early release (`v0.1.0`).** Solo's design is in
+> **Early release (`v0.1.1`).** Solo's design is in
 > [docs/design.md](docs/design.md), and the required outcomes are in
 > [docs/acceptance.md](docs/acceptance.md). Report rough spots or bugs as
 > [CONTRIBUTING.md](CONTRIBUTING.md) says.

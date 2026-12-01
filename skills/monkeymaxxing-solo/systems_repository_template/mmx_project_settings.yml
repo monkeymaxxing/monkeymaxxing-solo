@@ -139,12 +139,12 @@ vars:
   # The pinned release of each program the server downloads or your laptop
   # installs. A SHA-256 of zeros marks a copy of a checkout that is not a
   # release: playbooks/solo_server.yml refuses it before it changes anything.
-  # These are the releases the Monkeymaxxing Stack v0.7.1 was tested with.
+  # These are the releases the Monkeymaxxing Stack v0.7.2 was tested with.
   solo_software:
     mmx:
-      version: "0.2.0"
-      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.2.0/mmx-0.2.0-linux-amd64.tar.gz
-      sha256: "d97379ab2ee818be0e744006fe0cefd989c62517a4c6b31385bd01cdae036c28"
+      version: "0.2.1"
+      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.2.1/mmx-0.2.1-linux-amd64.tar.gz
+      sha256: "96eb03f1ef2cca666f0394096b83ca60c0f6921716b5a22a0d60409c08ed7199"
     # doubleshell runs only on your laptop, where the coding agent installs it
     # at the start of the setup. download_url and sha256 are its linux-amd64
     # archive. laptop_archive_sha256 gives each laptop platform's archive,
@@ -159,9 +159,9 @@ vars:
         macos-amd64: "4569d405dfc8e4edfcd6b3457728b76717a6f64ab6f7e0c560d561513df522f7"
         macos-arm64: "f6aa2793ac27f4d05523a8dfe07f65be7b0fda387a08385947ea99e90b601110"
     mmwatchdog:
-      version: "0.4.0"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.4.0/mmwatchdog-0.4.0-linux-amd64.tar.gz
-      sha256: "44d27911297c02c0667592aa8fabf351f79f7ad33dc243a1d0691d404f759a90"
+      version: "0.4.1"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.4.1/mmwatchdog-0.4.1-linux-amd64.tar.gz
+      sha256: "5b03a4700c208b67c39831e121a167efc28af67f6952566db391f1f9bfc59e58"
 
   # Plain Postgres from Debian 13, one cluster named main. Debian 13 ships
   # Postgres 17, supported with security fixes until November 2029. A major
