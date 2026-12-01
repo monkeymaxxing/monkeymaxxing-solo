@@ -276,5 +276,5 @@ the version that `solo_software` pins in the systems repository's
 each tool's `--help`, and a command's own `--help`, such as
 `mmwatchdog maintenance --help`; and each tool's documentation in its
 repository at that version's tag, such as
-`https://github.com/monkeymaxxing/mmx/tree/v0.2.1/docs`. For
+`https://github.com/monkeymaxxing/mmx/tree/v0.2.2/docs`. For
 `set-up-solo-services`, run `set-up-solo-services --help`.

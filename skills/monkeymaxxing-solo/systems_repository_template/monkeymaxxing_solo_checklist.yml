@@ -21,7 +21,7 @@
 # expiry: every check that fails already alerts, so re-stamping a passing
 # item adds work and no protection.
 
-solo_version: "0.1.1"
+solo_version: "0.1.2"
 # solo_commit records the commit of the Monkeymaxxing Solo repository from
 # which the coding agent copied the system's files. The coding agent records
 # the commit during the initial setup and with each new version. A copy can

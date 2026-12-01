@@ -142,9 +142,9 @@ vars:
   # These are the releases the Monkeymaxxing Stack v0.7.2 was tested with.
   solo_software:
     mmx:
-      version: "0.2.1"
-      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.2.1/mmx-0.2.1-linux-amd64.tar.gz
-      sha256: "96eb03f1ef2cca666f0394096b83ca60c0f6921716b5a22a0d60409c08ed7199"
+      version: "0.2.2"
+      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.2.2/mmx-0.2.2-linux-amd64.tar.gz
+      sha256: "d87cb6c514fe52b31156d23209108eae71d594cb089021477db565859abd1624"
     # doubleshell runs only on your laptop, where the coding agent installs it
     # at the start of the setup. download_url and sha256 are its linux-amd64
     # archive. laptop_archive_sha256 gives each laptop platform's archive,
