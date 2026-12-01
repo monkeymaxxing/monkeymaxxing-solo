@@ -1,20 +1,21 @@
 # Monkeymaxxing Solo
 
 **One production server for your web app, built and run by your coding
-agent. About $6 a month, free and open source, and ready to grow into the
+agent. About $6 a month to your server provider, free and open source ($0 to
+us), and ready to grow into the
 [Monkeymaxxing Stack](https://github.com/monkeymaxxing/monkeymaxxing-stack)
 with no app rewrite.**
 
 Monkeymaxxing Solo is a skill for your coding agent, such as Claude Code,
 Codex, or Gemini. You tell the agent "Set up Monkeymaxxing Solo for my
 app." The agent gets your app ready, connects to one plain Debian 13 server
-that you create at any company, puts Cloudflare in front of it, and runs
-it for you afterwards: releases, rollbacks, recovery, and a review when
+that you create at any server provider, puts Cloudflare in front of it, and
+runs it for you afterwards: releases, rollbacks, recovery, and a review when
 you ask for one. The setup takes under an hour, and about 15 minutes of it is you.
 
 Solo is made for solo founders and side projects. It uses the same tools
 and the same app contract as the Monkeymaxxing Stack, compressed onto one
-server and two accounts: any server company, and Cloudflare's free plan.
+server and two hosting accounts: any server provider, and Cloudflare's free plan.
 
 > [!NOTE]
 > **Early release (`v0.1.2`).** Solo's design is in
@@ -50,9 +51,10 @@ Cloudflare (free plan): DNS, cache, attack filter, tunnel,
   internet.
 - **Backups:** pgBackRest sends every database change to Cloudflare R2,
   encrypted, with a full backup each week and a smaller one each night. An
-  R2 Bucket Lock keeps each backup for 14 days, so a break-in on `solo01`
-  cannot delete them. Each week, `solo01` restores the newest backup into a
-  throwaway Postgres, with no network port, and checks each app's data.
+  R2 Bucket Lock prevents anyone from deleting a backup for 14 days, so a
+  break-in on `solo01` can't erase them. Each week, `solo01` restores the
+  newest backup into a throwaway Postgres, with no network port, and checks
+  each app's data.
 - **Monitoring:** [MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog)
   on `solo01` watches disks, memory, services, Postgres, backups, security
   updates, and known exploited flaws (CISA's list, through OSV.dev). A
@@ -69,7 +71,7 @@ Cloudflare (free plan): DNS, cache, attack filter, tunnel,
 
 | What | Cost |
 | --- | --- |
-| One Debian 13 server, 2 vCPU (x86), 4 GB memory, about 40 GB disk, at any company | from about $6 a month |
+| One Debian 13 server, 2 vCPU (x86), 4 GB memory, about 40 GB disk, at any server provider | from about $6 a month |
 | Cloudflare: DNS, tunnel, cache, Workers, and R2 | free; R2 storage above 10 GB costs about 1.5 cents per GB a month |
 | GitHub: the private systems repository and the app's image builds | free |
 | Pushover, for phone alerts | about $5 once |
@@ -87,13 +89,13 @@ change.
 | Servers | One, `solo01` | App, database, and utility servers, growing to many |
 | When a server dies | The site is down until your agent rebuilds `solo01` from Git and R2 | Another server takes over; a database replica takes over automatically |
 | Database | Plain Postgres 17 | Postgres with automatic failover |
-| Backups | R2 with a 14-day Bucket Lock; the Cloudflare account owner can remove the lock | A separate company (Backblaze B2) with a compliance lock nobody can remove |
+| Backups | R2 with a 14-day Bucket Lock; the Cloudflare account owner can remove the lock | A separate storage provider (Backblaze B2) with a compliance lock nobody can remove |
 | Restore test | Weekly, in a throwaway Postgres on `solo01` | Weekly, on a temporary server |
-| Where the keys live | Your laptop, and the vault passphrase in your password manager | A separate systems desk with two-factor login |
-| Server creation | You create one server by hand at any company | Scripts create servers at the provider |
+| Where the keys live | Your laptop, and the vault passphrase in your password manager | A separate systems desk with two-factor login (no production keys on laptops) |
+| Server creation | You create one server by hand at any server provider | Scripts create servers at the provider |
 | Alerts | MMWatchdog and the outside alarm, to your phone or channel | On-call schedules, escalation, and an AI triage agent |
-| Accounts | Any server company, Cloudflare, GitHub, Pushover | Server provider, Cloudflare, Backblaze, GitHub, Pushover |
-| Cost | from about $6 a month | from about €24 a month |
+| Accounts | Any server provider, Cloudflare, GitHub, Pushover | Server provider, Cloudflare, Backblaze, GitHub, Pushover |
+| Cost | from about $6 a month | from about $24 a month |
 
 Move to the Stack when one server is no longer enough: when the load
 outgrows a bigger server, when the site must survive the loss of a server
@@ -109,6 +111,7 @@ agent reads skills:
 
 ```sh
 git clone https://github.com/monkeymaxxing/monkeymaxxing-solo.git ~/monkeymaxxing-solo
+git -C ~/monkeymaxxing-solo checkout "$(git -C ~/monkeymaxxing-solo describe --tags --abbrev=0)"
 
 # Claude Code reads your skills from ~/.claude/skills
 mkdir -p ~/.claude/skills
@@ -123,10 +126,11 @@ mkdir -p ~/.gemini/skills
 cp -R ~/monkeymaxxing-solo/skills/monkeymaxxing-solo ~/.gemini/skills/
 ```
 
-Copy the directory; never link it. Reason: the skill's files must be
-inside your agent's skills folder. Check out the newest release tag
-(such as `v0.1.0`) before you copy. Between releases, `main` can name
-unreleased programs that the setup refuses.
+Copy the directory; never symlink it. With a symlink, Claude Code asks your
+permission each time it reads the skill outside your working folders, even in
+auto mode. Check out a release tag (such as `v0.1.2`), not `main`: between
+releases, `main` can reference unreleased program versions that the setup
+refuses.
 
 Then start a new session of your agent in your app's folder and say:
 
