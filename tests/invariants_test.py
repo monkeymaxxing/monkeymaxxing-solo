@@ -192,6 +192,16 @@ class SettingsAndInventoryTest(unittest.TestCase):
         for refused in (commit[:12], commit + "-rebuilt-", commit + "-latest"):
             self.assertEqual(run(refused).returncode, 1, refused)
 
+    def test_run_app_migrations_refuses_an_empty_migration_command(self):
+        program = TEMPLATE / "roles" / "apps_and_tunnel" / "files" / "run_app_migrations"
+        finished = subprocess.run(
+            ["bash", str(program), "shop", "ghcr.io/example-owner/shop:3f2a1c97d4e85b60a1c2d3e4f5061728394a5b6c"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(finished.returncode, 1, finished.stdout + finished.stderr)
+        self.assertIn("shop", finished.stderr)
+        self.assertIn("migration_command", finished.stderr)
+
     def test_ssh_goes_through_doubleshell_to_the_wireguard_address(self):
         config = read(TEMPLATE / "ssh" / "config")
         self.assertRegex(config, r"(?m)^\s+ProxyCommand .*doubleshell --wireguard-config \S*solo01\.conf proxy-ssh %h %p$")
@@ -264,6 +274,29 @@ class WhatTheTemplateHoldsTest(unittest.TestCase):
         ):
             self.assertIn(line, role)
         self.assertEqual(role.count("ListenAddress"), 1)
+
+    def test_cloud_init_disable_file_is_guarded_by_etc_cloud(self):
+        role = read(TEMPLATE / "roles" / "base_server" / "main.yml")
+        block = role.split("- id: turn_cloud_init_off_after_the_first_boot")[1].split("- id:")[0]
+        self.assertIn("when: {path_exists: /etc/cloud}", block)
+
+    def test_deploy_does_not_require_a_broken_live_release_to_be_healthy_first(self):
+        role = read(TEMPLATE / "roles" / "apps_and_tunnel" / "main.yml")
+        live_block = role.split("- id: live_web_container_of_each_app")[1].split("- id: new_web_container_of_each_app")[0]
+        self.assertIn('when: {equals: ["{{ .inputs.release_step }}", keep_the_running_release]}', live_block)
+        stop_block = role.split("- id: stop_the_old_web_container_of_each_app")[1].split("- id:")[0]
+        self.assertIn('when: {not: "{{ .vars.live_release_runs }}"}', stop_block)
+        job_block = role.split("- id: job_container_of_each_app")[1].split("- id: remove_the_job_container_of_an_app_that_has_no_jobs")[0]
+        self.assertIn('{equals: ["{{ .inputs.release_step }}", keep_the_running_release]}', job_block)
+        self.assertIn('{equals: ["{{ .inputs.release_step }}", stop_the_old_release]}', job_block)
+        assets = read(TEMPLATE / "roles" / "apps_and_tunnel" / "files" / "fill_web_asset_directory")
+        self.assertIn('podman image exists "$PREVIOUS_IMAGE"', assets)
+
+    def test_template_uses_runuser_instead_of_sudo_for_postgres(self):
+        for path in template_files():
+            if path.suffix in (".asc", ".gpg"):
+                continue
+            self.assertNotIn("sudo -u postgres", read(path), str(path.relative_to(TEMPLATE)))
 
     def test_template_gitignore_ignores_mmx_run_history(self):
         gitignore = read(TEMPLATE / ".gitignore").splitlines()

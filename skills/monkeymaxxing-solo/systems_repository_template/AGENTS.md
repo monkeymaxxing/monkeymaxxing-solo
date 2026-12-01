@@ -181,6 +181,7 @@ of `playbooks/solo_server.yml`: one in `database_passwords` and one in
 | `solo01` is dead, needs a bigger server, moves to another provider, or moves to a new Debian release | [Rebuild solo01 on a new server](operating_procedures/rebuild_solo01_on_a_new_server.md) |
 | The laptop is lost or stolen | [Rebuild solo01 on a new server](operating_procedures/rebuild_solo01_on_a_new_server.md) from a new laptop, then [Rotate a secret](operating_procedures/rotate_a_secret.md) for every key in the vault |
 | Rows were deleted or changed by mistake, or the database is damaged | [Recover lost rows from backups](operating_procedures/recover_lost_rows_from_backups.md) |
+| A scheduled backup fails after an interrupted backup under R2 Bucket Lock | [Recover lost rows from backups](operating_procedures/recover_lost_rows_from_backups.md#if-a-backup-fails-after-an-interrupted-run) |
 | A secret leaked, a person who knew one left, or a company asks for a new key | [Rotate a secret](operating_procedures/rotate_a_secret.md) |
 | MMWatchdog or a review says that a reboot waits | [Reboot after updates](operating_procedures/reboot_after_updates.md) |
 | The person asks "Review my system" or "how is my system?" | [Review the system](operating_procedures/review_the_system.md) |

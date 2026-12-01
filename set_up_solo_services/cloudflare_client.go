@@ -49,26 +49,44 @@ func (c *cloudflareClient) account(path string) string {
 	return "/accounts/" + c.accountID + path
 }
 
+type cloudflareResultInfo struct {
+	Page       int `json:"page"`
+	PerPage    int `json:"per_page"`
+	Count      int `json:"count"`
+	TotalCount int `json:"total_count"`
+	TotalPages int `json:"total_pages"`
+}
+
 // call sends one request with a JSON body, or none, and decodes the
 // answer's result into result.
 func (c *cloudflareClient) call(method, path string, body, result any) error {
+	_, err := c.callWithInfo(method, path, body, result)
+	return err
+}
+
+func (c *cloudflareClient) callWithInfo(method, path string, body, result any) (cloudflareResultInfo, error) {
 	var reader io.Reader
 	contentType := ""
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return cloudflareResultInfo{}, err
 		}
 		reader, contentType = bytes.NewReader(encoded), "application/json"
 	}
-	return c.send(method, path, contentType, reader, result)
+	return c.sendWithInfo(method, path, contentType, reader, result)
 }
 
 func (c *cloudflareClient) send(method, path, contentType string, body io.Reader, result any) error {
+	_, err := c.sendWithInfo(method, path, contentType, body, result)
+	return err
+}
+
+func (c *cloudflareClient) sendWithInfo(method, path, contentType string, body io.Reader, result any) (cloudflareResultInfo, error) {
 	call := method + " " + strings.SplitN(path, "?", 2)[0]
 	request, err := http.NewRequest(method, c.baseURL+path, body)
 	if err != nil {
-		return err
+		return cloudflareResultInfo{}, err
 	}
 	request.Header.Set("Authorization", "Bearer "+c.token)
 	if contentType != "" {
@@ -76,12 +94,12 @@ func (c *cloudflareClient) send(method, path, contentType string, body io.Reader
 	}
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("the request %s to Cloudflare did not complete: %v", call, stripURLFromError(err))
+		return cloudflareResultInfo{}, fmt.Errorf("the request %s to Cloudflare did not complete: %v", call, stripURLFromError(err))
 	}
 	defer response.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
 	if err != nil {
-		return fmt.Errorf("the answer to %s was cut off: %v", call, err)
+		return cloudflareResultInfo{}, fmt.Errorf("the answer to %s was cut off: %v", call, err)
 	}
 	var envelope struct {
 		Success bool `json:"success"`
@@ -89,7 +107,8 @@ func (c *cloudflareClient) send(method, path, contentType string, body io.Reader
 			Code    int    `json:"code"`
 			Message string `json:"message"`
 		} `json:"errors"`
-		Result json.RawMessage `json:"result"`
+		Result     json.RawMessage      `json:"result"`
+		ResultInfo cloudflareResultInfo `json:"result_info"`
 	}
 	decodeErr := json.Unmarshal(answer, &envelope)
 	if response.StatusCode < 200 || response.StatusCode > 299 {
@@ -97,17 +116,17 @@ func (c *cloudflareClient) send(method, path, contentType string, body io.Reader
 		if decodeErr == nil && len(envelope.Errors) > 0 {
 			refusal.Code, refusal.Message = envelope.Errors[0].Code, envelope.Errors[0].Message
 		}
-		return refusal
+		return cloudflareResultInfo{}, refusal
 	}
 	if decodeErr != nil {
-		return fmt.Errorf("Cloudflare answered %s with something this command cannot read", call)
+		return cloudflareResultInfo{}, fmt.Errorf("Cloudflare answered %s with something this command cannot read", call)
 	}
 	if result != nil && len(envelope.Result) > 0 && string(envelope.Result) != "null" {
 		if err := json.Unmarshal(envelope.Result, result); err != nil {
-			return fmt.Errorf("Cloudflare answered %s with something this command cannot read", call)
+			return cloudflareResultInfo{}, fmt.Errorf("Cloudflare answered %s with something this command cannot read", call)
 		}
 	}
-	return nil
+	return envelope.ResultInfo, nil
 }
 
 // verifyToken checks that the token works and is active. A token owned by a
@@ -234,39 +253,132 @@ type dnsRecord struct {
 	Proxied bool   `json:"proxied"`
 }
 
-// ensureProxiedCNAME makes host a proxied CNAME to target, and says what it
-// did. It ignores non-address records at the same name (such as MX and TXT
-// email records at an apex domain), and refuses to replace an existing A,
-// AAAA, HTTPS, or SVCB record, which could be a working website.
+// listAddressDNSRecords returns all existing address records (A, AAAA, CNAME,
+// HTTPS, SVCB) at host across all API pages. Non-address records such as MX
+// and TXT are ignored so email and verification records at an apex domain stay
+// untouched.
 // https://developers.cloudflare.com/api/resources/dns/subresources/records/
-func (c *cloudflareClient) ensureProxiedCNAME(zoneID, host, target string) (string, error) {
-	var allRecords []dnsRecord
-	if err := c.call(http.MethodGet, "/zones/"+zoneID+"/dns_records?name="+url.QueryEscape(host), nil, &allRecords); err != nil {
-		return "", err
-	}
+func (c *cloudflareClient) listAddressDNSRecords(zoneID, host string) ([]dnsRecord, error) {
+	const perPage = 100
 	var records []dnsRecord
-	for _, record := range allRecords {
-		switch strings.ToUpper(record.Type) {
-		case "A", "AAAA", "CNAME", "HTTPS", "SVCB":
-			records = append(records, record)
+	for page := 1; ; page++ {
+		var pageRecords []dnsRecord
+		path := fmt.Sprintf("/zones/%s/dns_records?name=%s&per_page=%d&page=%d", zoneID, url.QueryEscape(host), perPage, page)
+		info, err := c.callWithInfo(http.MethodGet, path, nil, &pageRecords)
+		if err != nil {
+			return nil, err
+		}
+		for _, record := range pageRecords {
+			if !strings.EqualFold(record.Name, host) {
+				continue
+			}
+			switch strings.ToUpper(record.Type) {
+			case "A", "AAAA", "CNAME", "HTTPS", "SVCB":
+				records = append(records, record)
+			}
+		}
+		if info.TotalPages > 0 {
+			if page >= info.TotalPages {
+				return records, nil
+			}
+			continue
+		}
+		if len(pageRecords) < perPage {
+			return records, nil
 		}
 	}
+}
+
+// wildcardCandidates returns the enclosing wildcard names inside zoneName that
+// could cover host (nearest first). The zone apex itself has no enclosing
+// wildcard inside the zone.
+func wildcardCandidates(host, zoneName string) []string {
+	var candidates []string
+	current := strings.ToLower(strings.TrimSuffix(host, "."))
+	zone := strings.ToLower(strings.TrimSuffix(zoneName, "."))
+	for {
+		_, parent, found := strings.Cut(current, ".")
+		if !found {
+			break
+		}
+		if parent != zone && !strings.HasSuffix(parent, "."+zone) {
+			break
+		}
+		candidates = append(candidates, "*."+parent)
+		if parent == zone {
+			break
+		}
+		current = parent
+	}
+	return candidates
+}
+
+// findCoveringWildcardDNSRecords looks for the nearest wildcard inside
+// zoneName that currently routes host via address DNS records.
+func (c *cloudflareClient) findCoveringWildcardDNSRecords(zoneID, host, zoneName string) (string, []dnsRecord, error) {
+	for _, wildcard := range wildcardCandidates(host, zoneName) {
+		records, err := c.listAddressDNSRecords(zoneID, wildcard)
+		if err != nil {
+			return "", nil, err
+		}
+		if len(records) > 0 {
+			return wildcard, records, nil
+		}
+	}
+	return "", nil, nil
+}
+
+// isSoloTunnelRecord reports whether existing is already a single CNAME
+// pointing to Solo's own tunnel target.
+func isSoloTunnelRecord(existing []dnsRecord, target string) bool {
+	if len(existing) != 1 || !strings.EqualFold(existing[0].Type, "CNAME") {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSuffix(existing[0].Content, "."), target)
+}
+
+// setProxiedCNAME makes host a single proxied CNAME pointing to target. When
+// existing holds non-Solo address records (which the caller has already been
+// authorized to replace), a single existing CNAME is updated in place via PUT,
+// and any other replacement (deleting A, AAAA, HTTPS, SVCB, or extra CNAMEs
+// and creating/updating the CNAME) runs in one atomic Cloudflare DNS batch
+// request so the host never drops out of DNS mid-switch.
+// https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/batch/
+func (c *cloudflareClient) setProxiedCNAME(zoneID, host, target string, existing []dnsRecord) (string, error) {
 	desired := map[string]any{"type": "CNAME", "name": host, "content": target, "proxied": true, "ttl": 1,
 		"comment": "Monkeymaxxing Solo: app behind the Cloudflare Tunnel"}
-	switch len(records) {
-	case 0:
+	if len(existing) == 0 {
 		return "created", c.call(http.MethodPost, "/zones/"+zoneID+"/dns_records", desired, nil)
-	case 1:
-		record := records[0]
-		if record.Type != "CNAME" {
-			return "", fmt.Errorf("%s already has a DNS record of type %s. Solo will not replace it. Delete that record on Cloudflare's website if it is not needed, then run this command again", host, record.Type)
-		}
-		if strings.EqualFold(strings.TrimSuffix(record.Content, "."), target) && record.Proxied {
+	}
+	if isSoloTunnelRecord(existing, target) {
+		if existing[0].Proxied {
 			return "unchanged", nil
 		}
-		return "updated", c.call(http.MethodPut, "/zones/"+zoneID+"/dns_records/"+record.ID, desired, nil)
+		return "updated", c.call(http.MethodPut, "/zones/"+zoneID+"/dns_records/"+existing[0].ID, desired, nil)
 	}
-	return "", fmt.Errorf("%s has %d address DNS records (A, AAAA, CNAME, HTTPS, or SVCB). Delete the extra ones on Cloudflare's website, then run this command again", host, len(records))
+	if len(existing) == 1 && strings.EqualFold(existing[0].Type, "CNAME") {
+		return "replaced", c.call(http.MethodPut, "/zones/"+zoneID+"/dns_records/"+existing[0].ID, desired, nil)
+	}
+	var deletes []map[string]any
+	var reuseCNAME *dnsRecord
+	for i := range existing {
+		if reuseCNAME == nil && strings.EqualFold(existing[i].Type, "CNAME") {
+			reuseCNAME = &existing[i]
+			continue
+		}
+		deletes = append(deletes, map[string]any{"id": existing[i].ID})
+	}
+	batch := map[string]any{"deletes": deletes}
+	if reuseCNAME != nil {
+		putRecord := map[string]any{"id": reuseCNAME.ID}
+		for key, value := range desired {
+			putRecord[key] = value
+		}
+		batch["puts"] = []map[string]any{putRecord}
+	} else {
+		batch["posts"] = []map[string]any{desired}
+	}
+	return "replaced", c.call(http.MethodPost, "/zones/"+zoneID+"/dns_records/batch", batch, nil)
 }
 
 // cacheRuleReference marks the one cache rule this command owns, so a rerun

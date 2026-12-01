@@ -25,6 +25,7 @@ import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -182,6 +183,63 @@ class PgbackrestSettingsTest(unittest.TestCase):
             "archive_timeout = 60",
         ):
             self.assertIn(line, role)
+
+    def test_backup_timers_explicitly_schedule_in_utc(self):
+        role = (POSTGRES_ROLE_DIRECTORY / "main.yml").read_text(encoding="utf-8")
+        self.assertIn('systemd_calendar_schedule: "{{ .inputs.weekly_work_day }} *-*-* {{ .inputs.nightly_work_starts_at }}:00 UTC"', role)
+        self.assertIn('systemd_calendar_schedule: "{{ .vars.days_other_than[.inputs.weekly_work_day] }} *-*-* {{ .inputs.nightly_work_starts_at }}:00 UTC"', role)
+
+    def test_restore_database_pushes_unarchived_timeline_history_files_before_stopping_cluster(self):
+        restore = (TEMPLATE / "playbooks" / "restore_database.yml").read_text(encoding="utf-8")
+        block = restore.split("- id: reset_archive_mode_and_stop_restored_cluster")[1].split("- id: start_the_cluster")[0]
+        self.assertIn('"$data"/pg_wal/*.history', block)
+        self.assertIn('done="$data/pg_wal/archive_status/${f##*/}.done"', block)
+        self.assertIn('[ ! -e "$done" ] || continue', block)
+        self.assertIn("pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-push", block)
+        self.assertIn('pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-get "${f##*/}" "$tmp"', block)
+        self.assertIn('cmp -s "$f" "$tmp"', block)
+        self.assertIn('runuser -u postgres -- touch "$done"', block)
+        self.assertLess(
+            block.index("archive-push"),
+            block.index('systemctl stop "postgresql@'),
+            "history files must be pushed while Postgres is still up so a transient R2 failure can be retried",
+        )
+
+    def test_first_setup_restore_check_fails_when_backup_or_restore_service_fails(self):
+        playbook = (TEMPLATE / "playbooks" / "solo_server.yml").read_text(encoding="utf-8")
+        block = playbook.split("- id: run_the_restore_check_once_the_system_has_a_backup")[1]
+        match = re.search(r"script: \|\n((?:            .*\n)+)", block)
+        self.assertIsNotNone(match, "cannot extract restore-check script from solo_server.yml")
+        script = "\n".join(line[12:] for line in match.group(1).splitlines())
+
+        with tempfile.TemporaryDirectory(prefix="solo-setup-restore-script-") as temp_dir:
+            temp = pathlib.Path(temp_dir)
+            result_file = temp / "last-result.json"
+            patched_script = script.replace("/var/lib/solo-restore-check/last-result.json", str(result_file))
+            stub_bin = temp / "bin"
+            stub_bin.mkdir()
+            for tool, env_var in (("runuser", "STUB_BACKUP_EXIT"), ("systemctl", "STUB_SYSTEMCTL_EXIT")):
+                stub = stub_bin / tool
+                stub.write_text("#!/bin/sh\nexit \"${" + env_var + ":-0}\"\n", encoding="utf-8")
+                stub.chmod(0o755)
+            base_env = dict(os.environ, PATH=str(stub_bin) + os.pathsep + os.environ.get("PATH", ""))
+
+            for backup_exit, systemctl_exit, want_exit in (
+                (1, 0, 1),
+                (2, 0, 1),
+                (0, 1, 1),
+                (0, 2, 1),
+                (0, 0, 2),
+            ):
+                with self.subTest(backup_exit=backup_exit, systemctl_exit=systemctl_exit):
+                    env = dict(base_env, STUB_BACKUP_EXIT=str(backup_exit), STUB_SYSTEMCTL_EXIT=str(systemctl_exit))
+                    finished = subprocess.run(["bash", "-c", patched_script], env=env, capture_output=True, text=True)
+                    self.assertEqual(finished.returncode, want_exit, finished.stdout + finished.stderr)
+
+            result_file.write_text('{"result":"passed"}\n', encoding="utf-8")
+            env = dict(base_env, STUB_BACKUP_EXIT="1", STUB_SYSTEMCTL_EXIT="1")
+            finished = subprocess.run(["bash", "-c", patched_script], env=env, capture_output=True, text=True)
+            self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
 
 
 # ---- the weekly local restore check -------------------------------------------

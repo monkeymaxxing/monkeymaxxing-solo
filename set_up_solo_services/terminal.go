@@ -107,3 +107,26 @@ func readHiddenLineFrom(terminal *os.File, label string) (string, error) {
 	}
 	return value, nil
 }
+
+// readTerminalChoice writes prompt to stderr and reads one visible line when
+// stdin is an interactive terminal. When stdin is not a terminal (for example
+// a pipe or /dev/null), it returns ("", false) immediately so callers fall
+// back to the safe default.
+func readTerminalChoice(prompt string) (string, bool) {
+	return readChoiceFrom(os.Stdin, os.Stderr, prompt)
+}
+
+func readChoiceFrom(input *os.File, output io.Writer, prompt string) (string, bool) {
+	fd := input.Fd()
+	if _, err := getTermios(fd); err != nil {
+		return "", false
+	}
+	flushUnreadTerminalInput(fd)
+	fmt.Fprint(output, prompt)
+	line, err := bufio.NewReader(input).ReadString('\n')
+	if err != nil && (err != io.EOF || line == "") {
+		fmt.Fprintln(output)
+		return "", true
+	}
+	return strings.TrimSpace(line), true
+}

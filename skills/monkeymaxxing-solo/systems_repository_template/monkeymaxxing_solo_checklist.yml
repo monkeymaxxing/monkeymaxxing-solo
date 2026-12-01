@@ -192,7 +192,7 @@ items:
     part: setup
     protects_against: losing the database with the server
     verification: >-
-      `sudo -u postgres pgbackrest --stanza=main info` shows a full backup, and
+      `runuser -u postgres -- pgbackrest --stanza=main info` shows a full backup, and
       its repo1-cipher-type is aes-256-cbc. `pgbackrest check` passes, so
       archive-push reaches the bucket. MMWatchdog's backups and
       write_ahead_log_archiving checks pass.

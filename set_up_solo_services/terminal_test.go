@@ -160,3 +160,54 @@ func TestHiddenPromptRefusesAFileThatIsNotATerminal(t *testing.T) {
 		t.Fatalf("value %q, error %v", value, err)
 	}
 }
+
+func TestChoicePromptReadsAnswerOnTerminal(t *testing.T) {
+	master, slave := openPseudoTerminal(t)
+	go func() {
+		buffer := make([]byte, 4096)
+		for {
+			if _, err := master.Read(buffer); err != nil {
+				return
+			}
+		}
+	}()
+	output := &syncBuffer{}
+	type answer struct {
+		value       string
+		interactive bool
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		value, interactive := readChoiceFrom(slave, output, "Replace? ")
+		answered <- answer{value, interactive}
+	}()
+	waitFor(t, "the choice prompt", func() bool { return strings.Contains(output.String(), "Replace? ") })
+	if _, err := master.WriteString("  replace  \n"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-answered:
+		if !got.interactive || got.value != "replace" {
+			t.Fatalf("got %+v, want interactive=true value=%q", got, "replace")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the choice prompt never returned")
+	}
+}
+
+func TestChoicePromptDefaultsSafeWhenNotATerminal(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+	writer.WriteString("replace\n")
+	var output bytes.Buffer
+	if value, interactive := readChoiceFrom(reader, &output, "Replace? "); interactive || value != "" {
+		t.Fatalf("pipe returned value=%q interactive=%v, want empty non-interactive", value, interactive)
+	}
+	if output.Len() != 0 {
+		t.Errorf("non-interactive choice wrote prompt: %q", output.String())
+	}
+}

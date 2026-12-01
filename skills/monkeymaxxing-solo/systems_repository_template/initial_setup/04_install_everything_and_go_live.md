@@ -10,8 +10,9 @@ prove that the site answers through Cloudflare and that `solo01` has no
 open port but WireGuard, turn on the outside alarm's checks of the public
 site, and show the person the live screen.
 
-**Who acts:** you. The person has nothing to do, and the laptop must stay
-awake: MMX runs from it.
+**Who acts:** you, plus one DNS switch command from the person when
+existing live DNS was kept in part 2. The laptop must stay awake: MMX runs
+from it.
 
 **Tell the person when this starts:** the Now and Next lines of the
 compact map already said it.
@@ -96,16 +97,56 @@ compact map already said it.
    `postgres_17_listens_only_on_the_wireguard_address` `done`, with what
    you saw in `last_result`.
 
-4. **Prove the site answers through Cloudflare.** Only now look up the
-   app's address from the laptop: an earlier lookup can leave the laptop
-   with "no such address" for minutes.
+4. **Switch pending DNS (only when existing DNS was kept in part 2), then
+   prove the site answers through Cloudflare.**
+
+   Check `the_site_is_reachable_only_through_the_cloudflare_tunnel` in
+   `monkeymaxxing_solo_checklist.yml` for pending DNS `notes` recorded in
+   part 2 (from `pending_dns_hosts` in `cloudflare_summary.json`). When
+   pending DNS is listed, verify every app locally on `solo01` through
+   Caddy over WireGuard before touching live DNS:
+
+   ```sh
+   # On the laptop, in the systems repository. HOST: public host name. HEALTH_PATH: health_url_path (starts with /).
+   ssh -F ssh/config root@10.20.1.1 "systemctl is-active caddy cloudflared && curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:20241/ready && curl -sS -o /dev/null -w '%{http_code}\n' -H 'Host: ${HOST}' -H 'X-Forwarded-Proto: https' 'http://127.0.0.1${HEALTH_PATH}'"
+   ```
+
+   Confirm `caddy` and `cloudflared` are both `active`, the tunnel ready
+   check prints `200`, and each app's local health check through Caddy
+   prints `200`. If this host already serves a live app with data or
+   uploads, pause writes on the old host, finish copying its database and
+   uploads to `solo01`, and verify a real record before switching DNS. Then
+   ask the person to switch DNS with the Cloudflare API token they kept
+   from part 2 (same command as part 2, with `--replace-existing-dns`
+   added, so Cloudflare replaces the old DNS records atomically through its
+   API and adds the switched hosts to the cache rule):
+
+   ```sh
+   # In your own terminal window, not through me:
+   cd ~/code/acme_systems
+   export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
+   set-up-solo-services cloudflare --repo-dir . --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js --replace-existing-dns > /dev/null
+   ```
+
+   Tell the person they can delete the Cloudflare API token at Cloudflare
+   as soon as that command finishes, and wait for "done".
+
+   Now look up each app's public address from the laptop (only after DNS
+   points to the tunnel: an earlier lookup can leave the laptop with "no
+   such address" for minutes):
 
    ```sh
    # On the laptop, for each app. HOST: its public host name. HEALTH_PATH: its health_url_path (starts with /).
    curl -sS -o /dev/null -w '%{http_code}\n' "https://${HOST}${HEALTH_PATH}"
    ```
 
-   **Check:** each prints `200`. Mark
+   **Check:** each prints `200`. When you just switched existing DNS, also
+   confirm the request reached `solo01` (rather than a cached `200` from
+   the old site during DNS propagation) by requesting
+   `https://${HOST}${HEALTH_PATH}?cutover_check=1` and seeing it in the
+   app's container log on `solo01`
+   (`ssh -F ssh/config root@10.20.1.1 "journalctl -u '<app>-web-*' -n 50 --no-pager"`),
+   then clear or update the pending DNS `notes` when marking
    `the_site_is_reachable_only_through_the_cloudflare_tunnel` `done`.
 
    Finish steps 6, 7, and 8 below before pausing for the person, then show
@@ -159,7 +200,7 @@ compact map already said it.
    ```sh
    # On solo01, as root (via ssh -F ssh/config root@10.20.1.1):
    bash -euo pipefail <<'CHECK_BUCKET_LOCK'
-   label=$(sudo -u postgres pgbackrest --stanza=main info --output=json | jq -r '.[0].backup[-1].label')
+   label=$(runuser -u postgres -- pgbackrest --stanza=main info --output=json | jq -r '.[0].backup[-1].label')
    endpoint=$(awk -F= '/^repo1-s3-endpoint=/{print $2}' /etc/pgbackrest/pgbackrest.conf)
    bucket=$(awk -F= '/^repo1-s3-bucket=/{print $2}' /etc/pgbackrest/pgbackrest.conf)
    key_id=$(awk -F= '/^repo1-s3-key=/{print $2}' /etc/pgbackrest/pgbackrest.conf)

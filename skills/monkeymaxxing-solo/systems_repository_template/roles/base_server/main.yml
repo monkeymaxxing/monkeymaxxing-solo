@@ -52,6 +52,7 @@ node_tasks:
   # first boot, and this file turns cloud-init off for every later boot, so
   # cloud-init cannot rewrite /etc/hosts or the host name.
   - id: turn_cloud_init_off_after_the_first_boot
+    when: {path_exists: /etc/cloud}
     file:
       path: /etc/cloud/cloud-init.disabled
       content: |

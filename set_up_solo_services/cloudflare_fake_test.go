@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -60,6 +61,7 @@ type fakeCloudflare struct {
 
 	tunnelExists  bool
 	dnsRecords    []fakeDNSRecord
+	nextDNSID     int
 	cacheRules    []map[string]any
 	buckets       map[string]bool
 	locks         map[string]json.RawMessage
@@ -128,6 +130,12 @@ func reply(w http.ResponseWriter, status int, result any) {
 	json.NewEncoder(w).Encode(map[string]any{"success": status < 300, "errors": []any{}, "messages": []any{}, "result": result})
 }
 
+func replyWithInfo(w http.ResponseWriter, status int, result any, info cloudflareResultInfo) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"success": status < 300, "errors": []any{}, "messages": []any{}, "result": result, "result_info": info})
+}
+
 func refuse(w http.ResponseWriter, status, code int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -183,11 +191,119 @@ func (f *fakeCloudflare) zone(w http.ResponseWriter, r *http.Request, rest []str
 		name := r.URL.Query().Get("name")
 		found := []fakeDNSRecord{}
 		for _, record := range f.dnsRecords {
-			if record.Name == name {
+			if strings.EqualFold(record.Name, name) {
 				found = append(found, record)
 			}
 		}
-		reply(w, 200, found)
+		perPage := 100
+		if raw := r.URL.Query().Get("per_page"); raw != "" {
+			if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+				perPage = parsed
+			}
+		}
+		page := 1
+		if raw := r.URL.Query().Get("page"); raw != "" {
+			if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+				page = parsed
+			}
+		}
+		total := len(found)
+		totalPages := 1
+		if total > 0 {
+			totalPages = (total + perPage - 1) / perPage
+		}
+		start := (page - 1) * perPage
+		if start > total {
+			start = total
+		}
+		end := start + perPage
+		if end > total {
+			end = total
+		}
+		slice := found[start:end]
+		replyWithInfo(w, 200, slice, cloudflareResultInfo{
+			Page: page, PerPage: perPage, Count: len(slice), TotalCount: total, TotalPages: totalPages,
+		})
+	case key == "POST dns_records/batch":
+		var batch struct {
+			Deletes []struct {
+				ID string `json:"id"`
+			} `json:"deletes"`
+			Puts  []json.RawMessage `json:"puts"`
+			Posts []json.RawMessage `json:"posts"`
+		}
+		if !readJSON(r, &batch) {
+			refuse(w, 400, 9005, "bad batch")
+			return
+		}
+		working := append([]fakeDNSRecord(nil), f.dnsRecords...)
+		nextID := f.nextDNSID
+		for _, del := range batch.Deletes {
+			idx := -1
+			for i := range working {
+				if working[i].ID == del.ID {
+					idx = i
+					break
+				}
+			}
+			if idx < 0 {
+				refuse(w, 404, 81044, "Record does not exist.")
+				return
+			}
+			working = append(working[:idx], working[idx+1:]...)
+		}
+		for _, raw := range batch.Puts {
+			var record fakeDNSRecord
+			var extra struct {
+				TTL int `json:"ttl"`
+			}
+			if json.Unmarshal(raw, &record) != nil || json.Unmarshal(raw, &extra) != nil || record.ID == "" || record.Type != "CNAME" || !record.Proxied || extra.TTL != 1 {
+				f.t.Errorf("unexpected batch PUT DNS record body %s", raw)
+				refuse(w, 400, 9005, "bad record")
+				return
+			}
+			for _, existing := range working {
+				if existing.ID != record.ID && strings.EqualFold(existing.Name, record.Name) && isFakeAddressRecordType(existing.Type) {
+					refuse(w, 400, 81053, "An A, AAAA, or CNAME record with that host already exists.")
+					return
+				}
+			}
+			updated := false
+			for i := range working {
+				if working[i].ID == record.ID {
+					working[i] = record
+					updated = true
+					break
+				}
+			}
+			if !updated {
+				refuse(w, 404, 81044, "Record does not exist.")
+				return
+			}
+		}
+		for _, raw := range batch.Posts {
+			var record fakeDNSRecord
+			var extra struct {
+				TTL int `json:"ttl"`
+			}
+			if json.Unmarshal(raw, &record) != nil || json.Unmarshal(raw, &extra) != nil || record.Type != "CNAME" || !record.Proxied || extra.TTL != 1 {
+				f.t.Errorf("unexpected batch POST DNS record body %s", raw)
+				refuse(w, 400, 9005, "bad record")
+				return
+			}
+			for _, existing := range working {
+				if strings.EqualFold(existing.Name, record.Name) && isFakeAddressRecordType(existing.Type) {
+					refuse(w, 400, 81053, "An A, AAAA, or CNAME record with that host already exists.")
+					return
+				}
+			}
+			nextID++
+			record.ID = fmt.Sprintf("dns-%d", nextID)
+			working = append(working, record)
+		}
+		f.dnsRecords = working
+		f.nextDNSID = nextID
+		reply(w, 200, map[string]any{})
 	case key == "POST dns_records" || (r.Method == http.MethodPut && len(rest) == 2 && rest[0] == "dns_records"):
 		var record fakeDNSRecord
 		var extra struct {
@@ -200,16 +316,38 @@ func (f *fakeCloudflare) zone(w http.ResponseWriter, r *http.Request, rest []str
 			return
 		}
 		if r.Method == http.MethodPost {
-			record.ID = fmt.Sprintf("dns-%d", len(f.dnsRecords)+1)
+			for _, existing := range f.dnsRecords {
+				if strings.EqualFold(existing.Name, record.Name) && isFakeAddressRecordType(existing.Type) {
+					refuse(w, 400, 81053, "An A, AAAA, or CNAME record with that host already exists.")
+					return
+				}
+			}
+			f.nextDNSID++
+			record.ID = fmt.Sprintf("dns-%d", f.nextDNSID)
 			f.dnsRecords = append(f.dnsRecords, record)
 			reply(w, 200, record)
 			return
+		}
+		for _, existing := range f.dnsRecords {
+			if existing.ID != rest[1] && strings.EqualFold(existing.Name, record.Name) && isFakeAddressRecordType(existing.Type) {
+				refuse(w, 400, 81053, "An A, AAAA, or CNAME record with that host already exists.")
+				return
+			}
 		}
 		for i := range f.dnsRecords {
 			if f.dnsRecords[i].ID == rest[1] {
 				record.ID = rest[1]
 				f.dnsRecords[i] = record
 				reply(w, 200, record)
+				return
+			}
+		}
+		refuse(w, 404, 81044, "Record does not exist.")
+	case r.Method == http.MethodDelete && len(rest) == 2 && rest[0] == "dns_records":
+		for i := range f.dnsRecords {
+			if f.dnsRecords[i].ID == rest[1] {
+				f.dnsRecords = append(f.dnsRecords[:i], f.dnsRecords[i+1:]...)
+				reply(w, 200, map[string]any{"id": rest[1]})
 				return
 			}
 		}
@@ -241,6 +379,14 @@ func (f *fakeCloudflare) zone(w http.ResponseWriter, r *http.Request, rest []str
 		f.t.Errorf("the fake Cloudflare has no zone route for %s", key)
 		refuse(w, 404, 7000, "No route for that URI")
 	}
+}
+
+func isFakeAddressRecordType(recordType string) bool {
+	switch strings.ToUpper(recordType) {
+	case "A", "AAAA", "CNAME", "HTTPS", "SVCB":
+		return true
+	}
+	return false
 }
 
 func (f *fakeCloudflare) account(w http.ResponseWriter, r *http.Request, rest []string) {

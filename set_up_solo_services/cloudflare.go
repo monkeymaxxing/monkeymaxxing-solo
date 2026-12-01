@@ -64,15 +64,28 @@ func parseApps(text, domain string) ([]soloApp, error) {
 	return apps, nil
 }
 
+type pendingDNSRecord struct {
+	Name    string `json:"name,omitempty"`
+	Type    string `json:"type"`
+	Content string `json:"content"`
+	Proxied bool   `json:"proxied"`
+}
+
+type pendingDNSHost struct {
+	Host            string             `json:"host"`
+	ExistingRecords []pendingDNSRecord `json:"existing_records"`
+}
+
 type cloudflareSummary struct {
-	AccountID    string    `json:"account_id"`
-	ZoneID       string    `json:"zone_id"`
-	TunnelID     string    `json:"tunnel_id"`
-	R2S3Endpoint string    `json:"r2_s3_endpoint"`
-	BackupBucket string    `json:"backup_bucket"`
-	LockDays     int       `json:"lock_days"`
-	WorkerURL    string    `json:"worker_url"`
-	Apps         []soloApp `json:"apps"`
+	AccountID       string           `json:"account_id"`
+	ZoneID          string           `json:"zone_id"`
+	TunnelID        string           `json:"tunnel_id"`
+	R2S3Endpoint    string           `json:"r2_s3_endpoint"`
+	BackupBucket    string           `json:"backup_bucket"`
+	LockDays        int              `json:"lock_days"`
+	WorkerURL       string           `json:"worker_url"`
+	Apps            []soloApp        `json:"apps"`
+	PendingDNSHosts []pendingDNSHost `json:"pending_dns_hosts,omitempty"`
 }
 
 func (e *environment) say(format string, arguments ...any) {
@@ -122,6 +135,7 @@ func runCloudflare(e *environment, arguments []string) error {
 	workerName := flags.String("worker-name", "solo-outside-alarm", "the outside alarm Worker's name")
 	workerFile := flags.String("worker-file", "", "path to solo_outside_alarm_worker.js")
 	tokenFile := flags.String("token-file", "", "a file (mode 0600) that holds the Cloudflare API token, instead of the hidden prompt")
+	replaceExistingDNS := flags.Bool("replace-existing-dns", false, "replace existing A, AAAA, CNAME, HTTPS, or SVCB records for the apps' hosts without asking")
 	if err := parseFlags(flags, arguments); err != nil {
 		return err
 	}
@@ -207,26 +221,60 @@ func runCloudflare(e *environment, arguments []string) error {
 		}
 		e.say("Saved %s in %s.", tunnelTokenKey, vaultFileName)
 	}
-	hosts := make([]string, len(apps))
-	for i, app := range apps {
-		hosts[i] = app.Host
-		outcome, err := client.ensureProxiedCNAME(zone.ID, app.Host, tunnelID+".cfargotunnel.com")
+	target := tunnelID + ".cfargotunnel.com"
+	var cacheHosts []string
+	var pendingDNSHosts []pendingDNSHost
+	for _, app := range apps {
+		existing, err := client.listAddressDNSRecords(zone.ID, app.Host)
+		if err != nil {
+			return err
+		}
+		var wildcardName string
+		var wildcardRecords []dnsRecord
+		if len(existing) == 0 {
+			wildcardName, wildcardRecords, err = client.findCoveringWildcardDNSRecords(zone.ID, app.Host, zone.Name)
+			if err != nil {
+				return err
+			}
+		}
+		switch {
+		case len(existing) > 0 && !isSoloTunnelRecord(existing, target):
+			if *replaceExistingDNS {
+				e.reportReplacedDNS(app.Host, "", existing)
+			} else if !e.confirmReplaceDNS(app.Host, "", existing) {
+				pendingDNSHosts = append(pendingDNSHosts, makePendingDNSHost(app.Host, "", existing))
+				continue
+			}
+		case len(wildcardRecords) > 0:
+			if *replaceExistingDNS {
+				e.reportReplacedDNS(app.Host, wildcardName, wildcardRecords)
+			} else if !e.confirmReplaceDNS(app.Host, wildcardName, wildcardRecords) {
+				pendingDNSHosts = append(pendingDNSHosts, makePendingDNSHost(app.Host, wildcardName, wildcardRecords))
+				continue
+			}
+		}
+		outcome, err := client.setProxiedCNAME(zone.ID, app.Host, target, existing)
 		if err != nil {
 			return err
 		}
 		e.say("DNS record for %s: %s.", app.Host, outcome)
+		cacheHosts = append(cacheHosts, app.Host)
 	}
-	outcome, err := client.ensureCacheRule(zone.ID, hosts)
-	if err != nil {
-		return err
+	if len(cacheHosts) > 0 {
+		outcome, err := client.ensureCacheRule(zone.ID, cacheHosts)
+		if err != nil {
+			return err
+		}
+		e.say("Cache rule: %s.", outcome)
+	} else {
+		e.say("Cache rule: skipped (existing DNS kept for every app host).")
 	}
-	e.say("Cache rule: %s.", outcome)
 
 	// The locked backup bucket, and the buckets for each app's uploads.
 	if err := e.ensureBucket(client, *backupBucket); err != nil {
 		return err
 	}
-	outcome, err = client.ensureBucketLock(*backupBucket, *lockDays)
+	outcome, err := client.ensureBucketLock(*backupBucket, *lockDays)
 	if err != nil {
 		return err
 	}
@@ -267,6 +315,7 @@ func runCloudflare(e *environment, arguments []string) error {
 		AccountID: client.accountID, ZoneID: zone.ID, TunnelID: tunnelID,
 		R2S3Endpoint: client.accountID + ".r2.cloudflarestorage.com",
 		BackupBucket: *backupBucket, LockDays: *lockDays, WorkerURL: workerURL, Apps: apps,
+		PendingDNSHosts: pendingDNSHosts,
 	}
 	encoded, err := json.MarshalIndent(summary, "", "  ")
 	if err != nil {
@@ -274,6 +323,93 @@ func runCloudflare(e *environment, arguments []string) error {
 	}
 	fmt.Fprintln(e.stdout, string(encoded))
 	return nil
+}
+
+func formatDNSRecord(record dnsRecord) string {
+	proxied := "DNS only"
+	if record.Proxied {
+		proxied = "proxied"
+	}
+	return fmt.Sprintf("%s %s (%s)", strings.ToUpper(record.Type), record.Content, proxied)
+}
+
+func makePendingDNSHost(host, wildcardName string, records []dnsRecord) pendingDNSHost {
+	pending := pendingDNSHost{Host: host}
+	for _, record := range records {
+		entry := pendingDNSRecord{
+			Type:    strings.ToUpper(record.Type),
+			Content: record.Content,
+			Proxied: record.Proxied,
+		}
+		if wildcardName != "" {
+			entry.Name = wildcardName
+		}
+		pending.ExistingRecords = append(pending.ExistingRecords, entry)
+	}
+	return pending
+}
+
+// reportReplacedDNS prints every existing record (type, content, proxied
+// state) before --replace-existing-dns changes DNS, so the person always has
+// the previous values in terminal output if they ever need to roll back.
+func (e *environment) reportReplacedDNS(host, wildcardName string, existing []dnsRecord) {
+	if wildcardName != "" {
+		e.say("Creating exact DNS record for %s (previously covered by wildcard %s, which will be kept):", host, wildcardName)
+		for _, record := range existing {
+			e.say("  %s", formatDNSRecord(record))
+		}
+		return
+	}
+	if len(existing) == 1 {
+		e.say("Replacing existing DNS for %s (was: %s).", host, formatDNSRecord(existing[0]))
+		return
+	}
+	e.say("Replacing existing DNS for %s (previous records):", host)
+	for _, record := range existing {
+		e.say("  %s", formatDNSRecord(record))
+	}
+}
+
+// confirmReplaceDNS shows the existing exact-host or covering wildcard address
+// DNS records for host and asks the person whether to keep them for now
+// (Enter, the safe default) or type "replace" to point host at Solo's tunnel
+// right away. Non-interactive runs always keep existing DNS untouched.
+func (e *environment) confirmReplaceDNS(host, wildcardName string, existing []dnsRecord) bool {
+	if wildcardName != "" {
+		e.say("%s is currently covered by wildcard DNS at %s:", host, wildcardName)
+		for _, record := range existing {
+			e.say("  %s", formatDNSRecord(record))
+		}
+		e.say("Note: creating an exact record for %s also overrides %s for any subdomains beneath %s.", host, wildcardName, host)
+	} else if len(existing) == 1 {
+		e.say("%s currently points to %s.", host, formatDNSRecord(existing[0]))
+	} else {
+		e.say("%s currently has existing DNS records:", host)
+		for _, record := range existing {
+			e.say("  %s", formatDNSRecord(record))
+		}
+	}
+	e.say("If a live site is there, keep it for now until solo01 is ready and tested.")
+	var prompt string
+	if wildcardName != "" {
+		prompt = fmt.Sprintf("  Press Enter to keep %s as-is for now, or type \"replace\" to create an exact record for %s now (keeping %s): ", host, host, wildcardName)
+	} else {
+		prompt = fmt.Sprintf("  Press Enter to keep %s as-is for now, or type \"replace\" to switch it now: ", host)
+	}
+	if e.readChoice == nil {
+		e.say("DNS record for %s: kept existing DNS (non-interactive; rerun with --replace-existing-dns when ready to switch).", host)
+		return false
+	}
+	answer, interactive := e.readChoice(prompt)
+	if !interactive {
+		e.say("DNS record for %s: kept existing DNS (non-interactive; rerun with --replace-existing-dns when ready to switch).", host)
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(answer), "replace") {
+		return true
+	}
+	e.say("DNS record for %s: kept existing DNS for now (rerun with --replace-existing-dns when solo01 is ready).", host)
+	return false
 }
 
 func (e *environment) ensureBucket(client *cloudflareClient, name string) error {

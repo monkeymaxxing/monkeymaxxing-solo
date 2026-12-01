@@ -33,6 +33,10 @@ type environment struct {
 	stdout, stderr io.Writer
 	// readSecret asks for one secret at a hidden prompt.
 	readSecret func(label string) (string, error)
+	// readChoice asks a non-secret question on an interactive terminal. It
+	// returns ("", false) when standard input is not a terminal so callers
+	// can take the safe default without blocking.
+	readChoice func(prompt string) (string, bool)
 	// openVault opens the vault of a systems repository directory.
 	openVault func(repositoryDirectory string) vault
 	// httpClient uses the system's certificate authorities, and a time
@@ -48,6 +52,7 @@ func newEnvironment() *environment {
 		stdout:     os.Stdout,
 		stderr:     os.Stderr,
 		readSecret: readHiddenSecret,
+		readChoice: readTerminalChoice,
 		openVault: func(repositoryDirectory string) vault {
 			return mmxVault{repositoryDirectory: repositoryDirectory}
 		},
@@ -71,6 +76,7 @@ Usage:
   set-up-solo-services cloudflare            --repo-dir DIR --domain DOMAIN --apps NAME=HOST[:UPLOADS_BUCKET],...
                                              --backup-bucket NAME [--lock-days 14] [--tunnel-name solo01]
                                              [--worker-name solo-outside-alarm] --worker-file PATH [--token-file PATH]
+                                             [--replace-existing-dns]
   set-up-solo-services --version
 
 Secrets are typed at a hidden prompt on your own terminal and go straight into

@@ -279,14 +279,14 @@ node_tasks:
   - id: full_backup_every_week
     systemd_scheduled_job:
       name: pgbackrest_full_backup
-      systemd_calendar_schedule: "{{ .inputs.weekly_work_day }} *-*-* {{ .inputs.nightly_work_starts_at }}:00"
+      systemd_calendar_schedule: "{{ .inputs.weekly_work_day }} *-*-* {{ .inputs.nightly_work_starts_at }}:00 UTC"
       run_missed_job_after_downtime: true
       run_as_user_account: postgres
       script: exec /usr/local/sbin/back_up_the_database full
   - id: differential_backup_every_other_day
     systemd_scheduled_job:
       name: pgbackrest_differential_backup
-      systemd_calendar_schedule: "{{ .vars.days_other_than[.inputs.weekly_work_day] }} *-*-* {{ .inputs.nightly_work_starts_at }}:00"
+      systemd_calendar_schedule: "{{ .vars.days_other_than[.inputs.weekly_work_day] }} *-*-* {{ .inputs.nightly_work_starts_at }}:00 UTC"
       run_missed_job_after_downtime: true
       run_as_user_account: postgres
       script: exec /usr/local/sbin/back_up_the_database diff

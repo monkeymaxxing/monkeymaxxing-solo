@@ -41,7 +41,10 @@ copy_the_assets_of() {
   podman image unmount "$image" >/dev/null
   return "$copy_status"
 }
-if [ -n "$PREVIOUS_IMAGE" ]; then
+# If the previous live release's image was already pruned (for example, when
+# replacing a crashed release after weekly image cleanup), skip copying its
+# assets instead of blocking the deploy or rollback.
+if [ -n "$PREVIOUS_IMAGE" ] && podman image exists "$PREVIOUS_IMAGE"; then
   copy_the_assets_of "$PREVIOUS_IMAGE"
 fi
 copy_the_assets_of "$IMAGE"

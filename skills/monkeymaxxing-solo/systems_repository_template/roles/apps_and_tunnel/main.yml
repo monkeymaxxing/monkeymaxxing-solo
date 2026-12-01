@@ -209,8 +209,12 @@ node_tasks:
 
   # The web containers, at every call. --------------------------------------
 
+  # Only solo_server (keep_the_running_release) manages and health-checks the
+  # live web container. During a deploy or rollback, the live release may be
+  # unhealthy or crashing, so leaving it alone lets the replacement container
+  # start, pass its health check, and take over traffic.
   - id: live_web_container_of_each_app
-    when: "{{ .vars.live_release_runs }}"
+    when: {equals: ["{{ .inputs.release_step }}", keep_the_running_release]}
     loop: "{{ .inputs.live_web_containers }}"
     as: web_container
     key: "{{ .web_container.key }}"
@@ -588,6 +592,14 @@ node_tasks:
   - id: job_container_of_each_app
     when:
       all:
+        # Only manage the job container at keep_the_running_release (solo_server)
+        # and stop_the_old_release (after Caddy switched). Leaving it alone
+        # during start_the_new_release_beside_the_old and
+        # send_requests_to_the_new_release stops a broken live job container
+        # from blocking a rollback or emergency deploy before traffic switches.
+        - any:
+            - {equals: ["{{ .inputs.release_step }}", keep_the_running_release]}
+            - {equals: ["{{ .inputs.release_step }}", stop_the_old_release]}
         # An app whose jobs_command is "" has no background jobs and no job container.
         - not: {equals: ["{{ .inputs.apps[.job_container.key].jobs_command }}", ""]}
         - any:

@@ -22,7 +22,7 @@ answers its questions.
 
    ```sh
    # On the laptop, in the systems repository.
-   ssh -F ssh/config root@10.20.1.1 'mmwatchdog status; mmwatchdog events --last HOURSh; cat /var/lib/solo-restore-check/last-result.json; sudo -u postgres pgbackrest --stanza=main info; df -h / /var/lib; free -m; test -f /var/run/reboot-required && cat /var/run/reboot-required.pkgs; apt list --upgradable 2>/dev/null | tail -n +2'
+   ssh -F ssh/config root@10.20.1.1 'mmwatchdog status; mmwatchdog events --last HOURSh; cat /var/lib/solo-restore-check/last-result.json; runuser -u postgres -- pgbackrest --stanza=main info; df -h / /var/lib; free -m; test -f /var/run/reboot-required && cat /var/run/reboot-required.pkgs; apt list --upgradable 2>/dev/null | tail -n +2'
    ```
 
    Read `mmwatchdog --help` for the installed release first, when a

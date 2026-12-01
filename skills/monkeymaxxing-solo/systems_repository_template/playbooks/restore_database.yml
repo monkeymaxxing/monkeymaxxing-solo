@@ -180,6 +180,34 @@ fleet_stages:
             pgbin="/usr/lib/postgresql/$POSTGRESQL_MAJOR_VERSION/bin"
             data="/var/lib/postgresql/$POSTGRESQL_MAJOR_VERSION/main"
             runuser -u postgres -- "$pgbin/psql" --no-psqlrc --quiet --port 5432 --command "ALTER SYSTEM RESET archive_mode"
+            # PostgreSQL only queues a new timeline's .history file for
+            # archive_command when promoted with archive_mode = on. Because
+            # pgbackrest_restore promotes with archive_mode = off, push any
+            # unarchived pg_wal/*.history files to R2 while the restored
+            # cluster is still running (so a transient R2 failure can be
+            # retried cleanly). Skip files already marked .done in
+            # archive_status (earlier timelines copied during recovery, which
+            # R2 Bucket Lock would refuse to overwrite) and mark pushed files
+            # .done before starting Postgres with archiving on.
+            for f in "$data"/pg_wal/*.history; do
+              [ -e "$f" ] || continue
+              done="$data/pg_wal/archive_status/${f##*/}.done"
+              [ ! -e "$done" ] || continue
+              if ! runuser -u postgres -- pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-push "$f"; then
+                # If a prior attempt uploaded the file to R2 but lost the ack,
+                # R2 Bucket Lock refuses overwriting it. Fetch the archived copy
+                # and mark .done only if it is byte-identical.
+                tmpdir=$(runuser -u postgres -- mktemp -d)
+                tmp="$tmpdir/${f##*/}"
+                if runuser -u postgres -- pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-get "${f##*/}" "$tmp" && cmp -s "$f" "$tmp"; then
+                  rm -rf "$tmpdir"
+                else
+                  rm -rf "$tmpdir"
+                  exit 1
+                fi
+              fi
+              runuser -u postgres -- touch "$done"
+            done
             # pgbackrest_restore starts the restored cluster directly with pg_ctl
             # (with archive_mode = off in postgresql.auto.conf). Stop it cleanly
             # so systemd starts postgresql@<version>-main with archive_mode = on
@@ -188,7 +216,7 @@ fleet_stages:
             if [ -f "$data/postmaster.pid" ]; then
               runuser -u postgres -- "$pgbin/pg_ctl" --pgdata="$data" --mode=fast --wait stop
             fi
-          dryrun: printf 'would reset archive_mode and stop the restored cluster so systemd restarts it cleanly\n'
+          dryrun: printf 'would reset archive_mode, push unarchived timeline history files, and stop the restored cluster\n'
           env:
             POSTGRESQL_MAJOR_VERSION: "{{ .vars.postgresql_major_version }}"
       - id: start_the_cluster

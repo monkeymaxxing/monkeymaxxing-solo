@@ -20,6 +20,11 @@ app_name="$1"
 image="$2"
 shift 2
 
+if [ "$#" -eq 0 ]; then
+  echo "run_app_migrations: apps.$app_name.migration_command is empty; refusing to run the image's default command instead of migrations." >&2
+  exit 1
+fi
+
 exec podman run --rm --name "$app_name-migrations" --network host \
   --userns=auto \
   --security-opt apparmor=solo-app-containers \

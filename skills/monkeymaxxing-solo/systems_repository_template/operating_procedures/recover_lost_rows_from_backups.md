@@ -25,7 +25,7 @@ approves each change to live data.
   `2026-11-03 14:01:00+00`, and pick a moment one minute before it.
 - **Disk.** A copy needs free disk on `solo01` about as large as the
   database: compare `df -h /var/lib` with
-  `sudo -u postgres psql -c "select pg_size_pretty(sum(pg_database_size(datname))) from pg_database"`.
+  `runuser -u postgres -- psql -c "select pg_size_pretty(sum(pg_database_size(datname))) from pg_database"`.
   When the disk is too small, tell the person, and offer a bigger server
   first.
 
@@ -112,6 +112,64 @@ approves each change to live data.
 3. **Remove the old data directory** only when the person says the
    restored database is right:
    `rm -rf /var/lib/postgresql/17/main_replaced_by_restore_*` on `solo01`.
+
+## If a backup fails after an interrupted run
+
+`pgbackrest.conf` sets `resume=n` so normal backups never overwrite
+`backup.manifest.copy` under Cloudflare R2's Bucket Lock. If `solo01`
+crashes, reboots, or loses power in the middle of a backup, pgBackRest
+leaves partial files under `pgbackrest/backup/main/2...` in the backup
+bucket. Because `resume=n` prevents resuming an aborted backup, the next
+backup tries to delete those partial files first, and the 14-day
+`solo-backup-data-lock` rule refuses the delete (`403` or `409`).
+
+Ask the person before lifting the lock rule, then recover in four steps so
+completed backups stay unlocked only for the few seconds needed to delete
+the partial folder:
+
+1. **Confirm no backup is running and identify the exact incomplete backup
+   folder** (while both lock rules are still active):
+
+   ```sh
+   # On the laptop, in the systems repository.
+   ssh -F ssh/config root@10.20.1.1 'systemctl is-active pgbackrest_full_backup.service pgbackrest_differential_backup.service || true; pgrep -af pgbackrest || true; journalctl -u pgbackrest_full_backup.service -u pgbackrest_differential_backup.service -n 50 --no-pager; runuser -u postgres -- pgbackrest --stanza=main info'
+   ```
+
+   Wait until no backup process is running. Find the exact partial backup
+   label named in the failed backup's error log, confirm that label is not
+   listed as a completed backup in `pgbackrest info`, and open that exact
+   `2...` folder under `pgbackrest/backup/main/` in the Cloudflare R2
+   object browser for `backups.bucket_name` to verify `backup.manifest` is
+   absent inside it (so a completed backup whose `backup.info` update was
+   interrupted is never deleted).
+2. **Temporarily remove only `solo-backup-data-lock` and delete only that
+   incomplete folder.** In Cloudflare **R2** -> your backup bucket ->
+   **Settings** -> **Bucket Locks**, note `solo-backup-data-lock`'s prefix
+   (`pgbackrest/backup/main/2`) and retention days
+   (`backups.lock_backups_against_deletion_for_days` in
+   `mmx_project_settings.yml`). Delete only `solo-backup-data-lock` —
+   leave `solo-backup-wal-lock` (`pgbackrest/archive/main/1`) in place so
+   archived WAL stays locked. Then delete only the verified incomplete
+   `2...` folder from step 1.
+3. **Immediately recreate and verify `solo-backup-data-lock`.** Right
+   there in the already-open **Bucket Locks** page, recreate
+   `solo-backup-data-lock` with prefix `pgbackrest/backup/main/2` and the
+   same retention (`backups.lock_backups_against_deletion_for_days` days),
+   and confirm both `solo-backup-wal-lock` and `solo-backup-data-lock`
+   show as active before moving on.
+4. **Run one fresh backup on `solo01`** (with both lock rules already back
+   in place):
+
+   ```sh
+   # On the laptop, in the systems repository.
+   ssh -F ssh/config root@10.20.1.1 'runuser -u postgres -- /usr/local/sbin/back_up_the_database diff'
+   ```
+
+   Use `full` instead of `diff` if no full backup exists yet.
+
+**Check:** `ssh -F ssh/config root@10.20.1.1 'runuser -u postgres -- pgbackrest --stanza=main info'`
+shows the fresh backup, and the backup bucket's **Bucket Locks** page in
+Cloudflare lists both `solo-backup-wal-lock` and `solo-backup-data-lock`.
 
 ## Why it works this way
 

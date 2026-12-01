@@ -36,7 +36,7 @@ restore the database.
 
    ```sh
    # On the laptop, in the systems repository.
-   ssh -F ssh/config root@10.20.1.1 'systemctl stop "*-web-*.service" "*-jobs.service"; sudo -u postgres pgbackrest --stanza=main backup --type=diff; systemctl stop cloudflared postgresql solo_outside_alarm_check_in.timer'
+   ssh -F ssh/config root@10.20.1.1 'systemctl stop "*-web-*.service" "*-jobs.service" && runuser -u postgres -- pgbackrest --stanza=main backup --type=diff && systemctl stop cloudflared postgresql solo_outside_alarm_check_in.timer'
    ```
 
    The apps stop first, so no write is lost. The last backup and the

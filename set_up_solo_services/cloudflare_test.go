@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -332,7 +333,7 @@ func TestCloudflareFixesWhatItFindsAndKeepsThePersonsOwnRules(t *testing.T) {
 	s.fake.tunnelExists = true
 	s.fake.buckets["acme-solo-backups"] = true
 	s.fake.locks["acme-solo-backups"] = json.RawMessage(`{"rules":[{"id":"solo-backup-lock","enabled":true,"prefix":"","condition":{"type":"Age","maxAgeSeconds":86400}}]}`)
-	s.fake.dnsRecords = []fakeDNSRecord{{ID: "old-1", Type: "CNAME", Name: "shop.example.com", Content: "other.example.net", Proxied: false}}
+	s.fake.dnsRecords = []fakeDNSRecord{{ID: "solo-1", Type: "CNAME", Name: "shop.example.com", Content: fakeTunnelID + ".cfargotunnel.com.", Proxied: false}}
 	s.fake.cacheRules = []map[string]any{
 		{"id": "mine", "ref": "mine", "expression": `(http.host eq "docs.example.com")`, "action": "set_cache_settings", "enabled": true,
 			"action_parameters": map[string]any{"cache": true}, "version": "1", "last_updated": "2026-01-01T00:00:00Z"},
@@ -341,8 +342,18 @@ func TestCloudflareFixesWhatItFindsAndKeepsThePersonsOwnRules(t *testing.T) {
 	}
 	s.mustRun("--lock-days", "30")
 
-	if len(s.fake.dnsRecords) != 2 || s.fake.dnsRecords[0].ID != "old-1" || s.fake.dnsRecords[0].Content != fakeTunnelID+".cfargotunnel.com" || !s.fake.dnsRecords[0].Proxied {
+	if len(s.choicePrompts) != 0 {
+		t.Errorf("an existing Solo tunnel CNAME should auto-proxy without prompting: %q", s.choicePrompts)
+	}
+	if len(s.fake.dnsRecords) != 2 || s.fake.dnsRecords[0].ID != "solo-1" || s.fake.dnsRecords[0].Content != fakeTunnelID+".cfargotunnel.com" || !s.fake.dnsRecords[0].Proxied {
 		t.Errorf("DNS records: %+v", s.fake.dnsRecords)
+	}
+	var summary map[string]any
+	if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+		t.Fatalf("stdout is not JSON: %v", err)
+	}
+	if _, hasPending := summary["pending_dns_hosts"]; hasPending {
+		t.Errorf("expected no pending_dns_hosts, got %v", summary["pending_dns_hosts"])
 	}
 	if len(s.fake.cacheRules) != 2 || s.fake.cacheRules[0]["ref"] != "mine" || s.fake.cacheRules[1]["ref"] != cacheRuleReference {
 		t.Fatalf("cache rules: %v", s.fake.cacheRules)
@@ -361,17 +372,363 @@ func TestCloudflareFixesWhatItFindsAndKeepsThePersonsOwnRules(t *testing.T) {
 	}
 }
 
-func TestCloudflareRefusesToReplaceARecordOfAnotherType(t *testing.T) {
+func TestCloudflareKeepsExistingCNAMEPointingElsewhereByDefault(t *testing.T) {
+	for _, nonInteractive := range []bool{false, true} {
+		name := "interactive_enter"
+		if nonInteractive {
+			name = "non_interactive"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := newCloudflareSetUp(t)
+			s.nonInteractiveChoice = nonInteractive
+			s.choicesToType = []string{""}
+			s.fake.dnsRecords = []fakeDNSRecord{
+				{ID: "ext-1", Type: "CNAME", Name: "shop.example.com", Content: "shop.onrender.com", Proxied: false},
+			}
+			s.mustRun()
+
+			if !strings.Contains(s.stderr.String(), "shop.example.com currently points to CNAME shop.onrender.com (DNS only)") {
+				t.Errorf("stderr did not show existing record:\n%s", s.stderr.String())
+			}
+			if nonInteractive && len(s.choicePrompts) != 0 {
+				t.Errorf("non-interactive run prompted: %q", s.choicePrompts)
+			}
+			if !nonInteractive && len(s.choicePrompts) != 1 {
+				t.Errorf("expected 1 choice prompt, got %q", s.choicePrompts)
+			}
+			// Existing CNAME for shop stays untouched; blog gets its tunnel CNAME.
+			wantTarget := fakeTunnelID + ".cfargotunnel.com"
+			wantRecords := []fakeDNSRecord{
+				{ID: "ext-1", Type: "CNAME", Name: "shop.example.com", Content: "shop.onrender.com", Proxied: false},
+				{ID: "dns-1", Type: "CNAME", Name: "blog.example.com", Content: wantTarget, Proxied: true},
+			}
+			if !reflect.DeepEqual(s.fake.dnsRecords, wantRecords) {
+				t.Errorf("DNS records:\n got: %+v\nwant: %+v", s.fake.dnsRecords, wantRecords)
+			}
+			// Cache rule covers only blog.example.com, never the kept host shop.example.com.
+			if len(s.fake.cacheRules) != 1 {
+				t.Fatalf("cache rules: %v", s.fake.cacheRules)
+			}
+			if expr, _ := s.fake.cacheRules[0]["expression"].(string); expr != `(http.host in {"blog.example.com"})` {
+				t.Errorf("cache rule expression touched kept host: %s", expr)
+			}
+			// Rest of Cloudflare setup still completes cleanly.
+			if !s.fake.tunnelExists || len(s.fake.locks) != 1 || s.fake.workers["solo-outside-alarm"] == nil {
+				t.Errorf("expected tunnel, bucket lock, and Worker to finish cleanly")
+			}
+			var summary cloudflareSummary
+			if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+				t.Fatalf("stdout is not JSON: %v", err)
+			}
+			wantPending := []pendingDNSHost{{
+				Host:            "shop.example.com",
+				ExistingRecords: []pendingDNSRecord{{Type: "CNAME", Content: "shop.onrender.com", Proxied: false}},
+			}}
+			if !reflect.DeepEqual(summary.PendingDNSHosts, wantPending) {
+				t.Errorf("pending_dns_hosts:\n got: %+v\nwant: %+v", summary.PendingDNSHosts, wantPending)
+			}
+		})
+	}
+}
+
+func TestCloudflareReplacesExistingCNAMEWithPromptOrFlag(t *testing.T) {
+	for _, viaFlag := range []bool{false, true} {
+		name := "interactive_replace"
+		if viaFlag {
+			name = "flag_replace_existing_dns"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := newCloudflareSetUp(t)
+			s.fake.dnsRecords = []fakeDNSRecord{
+				{ID: "ext-1", Type: "CNAME", Name: "shop.example.com", Content: "shop.onrender.com", Proxied: false},
+			}
+			if viaFlag {
+				s.mustRun("--replace-existing-dns")
+				if !strings.Contains(s.stderr.String(), "CNAME shop.onrender.com (DNS only)") {
+					t.Errorf("--replace-existing-dns did not log the replaced record before replacing:\n%s", s.stderr.String())
+				}
+			} else {
+				s.choicesToType = []string{"replace"}
+				s.mustRun()
+			}
+			if viaFlag && len(s.choicePrompts) != 0 {
+				t.Errorf("--replace-existing-dns should not prompt, got %q", s.choicePrompts)
+			}
+			if !viaFlag && len(s.choicePrompts) != 1 {
+				t.Errorf("expected 1 choice prompt, got %q", s.choicePrompts)
+			}
+			wantTarget := fakeTunnelID + ".cfargotunnel.com"
+			wantRecords := []fakeDNSRecord{
+				{ID: "ext-1", Type: "CNAME", Name: "shop.example.com", Content: wantTarget, Proxied: true},
+				{ID: "dns-1", Type: "CNAME", Name: "blog.example.com", Content: wantTarget, Proxied: true},
+			}
+			if !reflect.DeepEqual(s.fake.dnsRecords, wantRecords) {
+				t.Errorf("DNS records:\n got: %+v\nwant: %+v", s.fake.dnsRecords, wantRecords)
+			}
+			var summary map[string]any
+			if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+				t.Fatalf("stdout is not JSON: %v", err)
+			}
+			if _, hasPending := summary["pending_dns_hosts"]; hasPending {
+				t.Errorf("expected no pending_dns_hosts after replace, got %v", summary["pending_dns_hosts"])
+			}
+		})
+	}
+}
+
+func TestCloudflareKeepsExistingAAndAAAAByDefault(t *testing.T) {
 	s := newCloudflareSetUp(t)
-	s.fake.dnsRecords = []fakeDNSRecord{{ID: "a-1", Type: "A", Name: "shop.example.com", Content: "203.0.113.7", Proxied: true}}
-	if code := s.run(s.arguments()...); code != 1 {
-		t.Fatalf("code %d, want 1", code)
+	s.choicesToType = []string{"keep"}
+	s.fake.dnsRecords = []fakeDNSRecord{
+		{ID: "a-1", Type: "A", Name: "shop.example.com", Content: "203.0.113.7", Proxied: true},
+		{ID: "aaaa-1", Type: "AAAA", Name: "shop.example.com", Content: "2001:db8::7", Proxied: true},
+		{ID: "mx-1", Type: "MX", Name: "shop.example.com", Content: "mx.fastmail.com", Proxied: false},
 	}
-	if !strings.Contains(s.stderr.String(), "shop.example.com already has a DNS record of type A") {
-		t.Errorf("stderr %q", s.stderr.String())
+	s.mustRun()
+
+	if !strings.Contains(s.stderr.String(), "A 203.0.113.7") || !strings.Contains(s.stderr.String(), "AAAA 2001:db8::7") {
+		t.Errorf("stderr did not list existing A and AAAA records:\n%s", s.stderr.String())
 	}
+	if len(s.fake.dnsRecords) != 4 || s.fake.dnsRecords[0].ID != "a-1" || s.fake.dnsRecords[1].ID != "aaaa-1" || s.fake.dnsRecords[2].ID != "mx-1" {
+		t.Errorf("existing records should stay untouched: %+v", s.fake.dnsRecords)
+	}
+	var summary cloudflareSummary
+	if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+		t.Fatalf("stdout is not JSON: %v", err)
+	}
+	wantPending := []pendingDNSHost{{
+		Host: "shop.example.com",
+		ExistingRecords: []pendingDNSRecord{
+			{Type: "A", Content: "203.0.113.7", Proxied: true},
+			{Type: "AAAA", Content: "2001:db8::7", Proxied: true},
+		},
+	}}
+	if !reflect.DeepEqual(summary.PendingDNSHosts, wantPending) {
+		t.Errorf("pending_dns_hosts:\n got: %+v\nwant: %+v", summary.PendingDNSHosts, wantPending)
+	}
+}
+
+func TestCloudflareReplacesMultipleConflictingAddressRecordsCleanly(t *testing.T) {
+	for _, viaFlag := range []bool{false, true} {
+		name := "interactive_replace"
+		if viaFlag {
+			name = "flag_replace_existing_dns"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := newCloudflareSetUp(t)
+			s.fake.dnsRecords = []fakeDNSRecord{
+				{ID: "a-1", Type: "A", Name: "shop.example.com", Content: "203.0.113.7", Proxied: true},
+				{ID: "a-2", Type: "A", Name: "shop.example.com", Content: "203.0.113.8", Proxied: false},
+				{ID: "aaaa-1", Type: "AAAA", Name: "shop.example.com", Content: "2001:db8::7", Proxied: true},
+				{ID: "https-1", Type: "HTTPS", Name: "shop.example.com", Content: "1 . alpn=h2", Proxied: false},
+				{ID: "svcb-1", Type: "SVCB", Name: "shop.example.com", Content: "1 target.example.net.", Proxied: false},
+				{ID: "mx-1", Type: "MX", Name: "shop.example.com", Content: "mx.fastmail.com", Proxied: false},
+				{ID: "txt-1", Type: "TXT", Name: "shop.example.com", Content: "v=spf1 ~all", Proxied: false},
+			}
+			if viaFlag {
+				s.mustRun("--replace-existing-dns")
+				for _, want := range []string{"A 203.0.113.7 (proxied)", "A 203.0.113.8 (DNS only)", "AAAA 2001:db8::7 (proxied)", "HTTPS 1 . alpn=h2 (DNS only)", "SVCB 1 target.example.net. (DNS only)"} {
+					if !strings.Contains(s.stderr.String(), want) {
+						t.Errorf("--replace-existing-dns did not log %q before replacing:\n%s", want, s.stderr.String())
+					}
+				}
+			} else {
+				s.choicesToType = []string{"replace"}
+				s.mustRun()
+			}
+			if s.fake.count("POST /zones/"+fakeZoneID+"/dns_records/batch") != 1 {
+				t.Errorf("expected 1 atomic batch DNS replacement, got %d (writes: %v)", s.fake.count("POST /zones/"+fakeZoneID+"/dns_records/batch"), s.fake.writes())
+			}
+			if s.fake.count("DELETE /zones/"+fakeZoneID+"/dns_records/") != 0 {
+				t.Errorf("expected no non-atomic per-record DELETEs, got writes: %v", s.fake.writes())
+			}
+
+			wantTarget := fakeTunnelID + ".cfargotunnel.com"
+			var shopCNAMEs, blogCNAMEs, otherShopAddress int
+			var foundMX, foundTXT bool
+			for _, record := range s.fake.dnsRecords {
+				switch {
+				case record.ID == "mx-1":
+					foundMX = true
+				case record.ID == "txt-1":
+					foundTXT = true
+				case record.Name == "shop.example.com" && record.Type == "CNAME" && record.Content == wantTarget && record.Proxied:
+					shopCNAMEs++
+				case record.Name == "blog.example.com" && record.Type == "CNAME" && record.Content == wantTarget && record.Proxied:
+					blogCNAMEs++
+				case record.Name == "shop.example.com":
+					otherShopAddress++
+				}
+			}
+			if shopCNAMEs != 1 || blogCNAMEs != 1 || otherShopAddress != 0 || !foundMX || !foundTXT {
+				t.Fatalf("unexpected DNS records after replace: %+v", s.fake.dnsRecords)
+			}
+		})
+	}
+}
+
+func TestCloudflareCutoverRerunWithReplaceExistingDNSFinishesPendingHost(t *testing.T) {
+	s := newCloudflareSetUp(t)
+	s.choicesToType = []string{""}
+	s.fake.dnsRecords = []fakeDNSRecord{
+		{ID: "a-1", Type: "A", Name: "shop.example.com", Content: "203.0.113.7", Proxied: false},
+	}
+	// First run keeps shop.example.com untouched.
+	s.mustRun()
 	if s.fake.dnsRecords[0].Type != "A" {
-		t.Error("the A record was replaced")
+		t.Fatalf("first run replaced A record: %+v", s.fake.dnsRecords)
+	}
+
+	// Chapter 4 cutover rerun switches shop.example.com via --replace-existing-dns without prompting.
+	s.secretsToType = []string{fakeCloudflareToken}
+	s.choicePrompts = nil
+	s.mustRun("--replace-existing-dns")
+	if len(s.choicePrompts) != 0 {
+		t.Errorf("cutover rerun prompted: %q", s.choicePrompts)
+	}
+	wantTarget := fakeTunnelID + ".cfargotunnel.com"
+	for _, record := range s.fake.dnsRecords {
+		if record.Type != "CNAME" || record.Content != wantTarget || !record.Proxied {
+			t.Errorf("unexpected DNS record after cutover: %+v", record)
+		}
+	}
+	if len(s.fake.cacheRules) != 1 {
+		t.Fatalf("cache rules after cutover: %v", s.fake.cacheRules)
+	}
+	if expr, _ := s.fake.cacheRules[0]["expression"].(string); expr != `(http.host in {"shop.example.com" "blog.example.com"})` {
+		t.Errorf("cache rule after cutover did not add switched host: %s", expr)
+	}
+	var summary map[string]any
+	if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+		t.Fatalf("stdout is not JSON: %v", err)
+	}
+	if _, hasPending := summary["pending_dns_hosts"]; hasPending {
+		t.Errorf("cutover summary still lists pending_dns_hosts: %v", summary["pending_dns_hosts"])
+	}
+}
+
+func TestCloudflareSkipsCacheRuleWhenEveryHostKeepsExistingDNS(t *testing.T) {
+	s := newCloudflareSetUp(t)
+	s.choicesToType = []string{"", ""}
+	s.fake.dnsRecords = []fakeDNSRecord{
+		{ID: "a-1", Type: "A", Name: "shop.example.com", Content: "203.0.113.7", Proxied: true},
+		{ID: "a-2", Type: "A", Name: "blog.example.com", Content: "203.0.113.8", Proxied: true},
+	}
+	s.mustRun()
+	if s.fake.count("PUT /zones/"+fakeZoneID+"/rulesets/") != 0 || s.fake.cacheRules != nil {
+		t.Errorf("expected no cache rule write when every host kept existing DNS, got writes: %v", s.fake.writes())
+	}
+	if !strings.Contains(s.stderr.String(), "Cache rule: skipped") {
+		t.Errorf("stderr did not mention skipped cache rule:\n%s", s.stderr.String())
+	}
+}
+
+func TestCloudflarePaginatesDNSRecordsBeyondFirstPage(t *testing.T) {
+	s := newCloudflareSetUp(t)
+	s.choicesToType = []string{""}
+	for i := 0; i < 105; i++ {
+		s.fake.dnsRecords = append(s.fake.dnsRecords, fakeDNSRecord{
+			ID: fmt.Sprintf("txt-%d", i), Type: "TXT", Name: "shop.example.com", Content: fmt.Sprintf("v=test-%d", i),
+		})
+	}
+	s.fake.dnsRecords = append(s.fake.dnsRecords, fakeDNSRecord{
+		ID: "a-page-2", Type: "A", Name: "shop.example.com", Content: "203.0.113.99", Proxied: true,
+	})
+	s.mustRun()
+
+	var summary cloudflareSummary
+	if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+		t.Fatalf("stdout is not JSON: %v", err)
+	}
+	wantPending := []pendingDNSHost{{
+		Host:            "shop.example.com",
+		ExistingRecords: []pendingDNSRecord{{Type: "A", Content: "203.0.113.99", Proxied: true}},
+	}}
+	if !reflect.DeepEqual(summary.PendingDNSHosts, wantPending) {
+		t.Errorf("expected A record from page 2 in pending_dns_hosts, got %+v", summary.PendingDNSHosts)
+	}
+}
+
+func TestCloudflareDetectsCoveringWildcardAndKeepsWildcardOnReplace(t *testing.T) {
+	// Default Enter keeps wildcard routing without creating an exact CNAME or cache rule entry.
+	s := newCloudflareSetUp(t)
+	s.choicesToType = []string{""}
+	s.fake.dnsRecords = []fakeDNSRecord{
+		{ID: "wc-1", Type: "A", Name: "*.example.com", Content: "203.0.113.50", Proxied: true},
+	}
+	if code := s.run("cloudflare", "--repo-dir", s.repositoryDirectory, "--domain", "example.com",
+		"--apps", "shop=shop.example.com", "--backup-bucket", "acme-solo-backups", "--worker-file", s.workerFile); code != 0 {
+		t.Fatalf("code %d, stderr:\n%s", code, s.stderr.String())
+	}
+	if !strings.Contains(s.stderr.String(), "covered by wildcard DNS at *.example.com") {
+		t.Errorf("stderr did not report covering wildcard:\n%s", s.stderr.String())
+	}
+	if !strings.Contains(s.stderr.String(), "also overrides *.example.com for any subdomains beneath shop.example.com") {
+		t.Errorf("stderr did not warn about subdomains beneath the exact record:\n%s", s.stderr.String())
+	}
+	if len(s.fake.dnsRecords) != 1 || s.fake.dnsRecords[0].ID != "wc-1" {
+		t.Errorf("expected wildcard untouched and no exact CNAME created: %+v", s.fake.dnsRecords)
+	}
+	if s.fake.cacheRules != nil {
+		t.Errorf("expected no cache rule for kept wildcard-covered host, got %v", s.fake.cacheRules)
+	}
+	var summary cloudflareSummary
+	if err := json.Unmarshal(s.stdout.Bytes(), &summary); err != nil {
+		t.Fatalf("stdout is not JSON: %v", err)
+	}
+	wantPending := []pendingDNSHost{{
+		Host:            "shop.example.com",
+		ExistingRecords: []pendingDNSRecord{{Name: "*.example.com", Type: "A", Content: "203.0.113.50", Proxied: true}},
+	}}
+	if !reflect.DeepEqual(summary.PendingDNSHosts, wantPending) {
+		t.Errorf("pending_dns_hosts:\n got: %+v\nwant: %+v", summary.PendingDNSHosts, wantPending)
+	}
+
+	// Cutover with --replace-existing-dns creates ONLY the exact CNAME and leaves *.example.com intact.
+	s.secretsToType = []string{fakeCloudflareToken}
+	if code := s.run("cloudflare", "--repo-dir", s.repositoryDirectory, "--domain", "example.com",
+		"--apps", "shop=shop.example.com", "--backup-bucket", "acme-solo-backups", "--worker-file", s.workerFile,
+		"--replace-existing-dns"); code != 0 {
+		t.Fatalf("code %d, stderr:\n%s", code, s.stderr.String())
+	}
+	if !strings.Contains(s.stderr.String(), "previously covered by wildcard *.example.com") || !strings.Contains(s.stderr.String(), "A 203.0.113.50 (proxied)") {
+		t.Errorf("stderr did not log shadowed wildcard record:\n%s", s.stderr.String())
+	}
+	wantTarget := fakeTunnelID + ".cfargotunnel.com"
+	var foundWildcard, foundExact bool
+	for _, record := range s.fake.dnsRecords {
+		if record.ID == "wc-1" && record.Name == "*.example.com" && record.Type == "A" {
+			foundWildcard = true
+		}
+		if record.Name == "shop.example.com" && record.Type == "CNAME" && record.Content == wantTarget && record.Proxied {
+			foundExact = true
+		}
+	}
+	if !foundWildcard || !foundExact || len(s.fake.dnsRecords) != 2 {
+		t.Fatalf("expected intact wildcard plus exact tunnel CNAME, got %+v", s.fake.dnsRecords)
+	}
+	if len(s.fake.cacheRules) != 1 || s.fake.cacheRules[0]["expression"] != `(http.host in {"shop.example.com"})` {
+		t.Errorf("expected cache rule for shop.example.com after cutover, got %v", s.fake.cacheRules)
+	}
+}
+
+func TestCloudflareBatchReplacesCNAMEPlusHTTPSAtomically(t *testing.T) {
+	s := newCloudflareSetUp(t)
+	s.fake.dnsRecords = []fakeDNSRecord{
+		{ID: "cname-1", Type: "CNAME", Name: "shop.example.com", Content: "shop.onrender.com", Proxied: false},
+		{ID: "https-1", Type: "HTTPS", Name: "shop.example.com", Content: "1 . alpn=h2", Proxied: false},
+	}
+	s.mustRun("--replace-existing-dns")
+	if s.fake.count("POST /zones/"+fakeZoneID+"/dns_records/batch") != 1 {
+		t.Errorf("expected 1 atomic batch request for CNAME+HTTPS, got writes: %v", s.fake.writes())
+	}
+	wantTarget := fakeTunnelID + ".cfargotunnel.com"
+	wantRecords := []fakeDNSRecord{
+		{ID: "cname-1", Type: "CNAME", Name: "shop.example.com", Content: wantTarget, Proxied: true},
+		{ID: "dns-1", Type: "CNAME", Name: "blog.example.com", Content: wantTarget, Proxied: true},
+	}
+	if !reflect.DeepEqual(s.fake.dnsRecords, wantRecords) {
+		t.Errorf("DNS records:\n got: %+v\nwant: %+v", s.fake.dnsRecords, wantRecords)
 	}
 }
 

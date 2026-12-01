@@ -61,13 +61,16 @@ esac
 // testWorld is one test's fake mmx, systems repository directory, and
 // command environment.
 type testWorld struct {
-	t                   *testing.T
-	stateDirectory      string
-	repositoryDirectory string
-	stdout, stderr      bytes.Buffer
-	secretsToType       []string
-	prompts             []string
-	environment         *environment
+	t                    *testing.T
+	stateDirectory       string
+	repositoryDirectory  string
+	stdout, stderr       bytes.Buffer
+	secretsToType        []string
+	prompts              []string
+	choicesToType        []string
+	choicePrompts        []string
+	nonInteractiveChoice bool
+	environment          *environment
 }
 
 func newTestWorld(t *testing.T) *testWorld {
@@ -89,6 +92,18 @@ func newTestWorld(t *testing.T) *testWorld {
 			value := world.secretsToType[0]
 			world.secretsToType = world.secretsToType[1:]
 			return value, nil
+		},
+		readChoice: func(prompt string) (string, bool) {
+			if world.nonInteractiveChoice {
+				return "", false
+			}
+			world.choicePrompts = append(world.choicePrompts, prompt)
+			if len(world.choicesToType) == 0 {
+				return "", true
+			}
+			value := world.choicesToType[0]
+			world.choicesToType = world.choicesToType[1:]
+			return value, true
 		},
 		openVault:  func(directory string) vault { return mmxVault{repositoryDirectory: directory} },
 		httpClient: &http.Client{Timeout: 10 * time.Second},

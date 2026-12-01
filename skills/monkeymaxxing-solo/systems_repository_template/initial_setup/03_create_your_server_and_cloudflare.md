@@ -265,7 +265,8 @@ the compact map in the same reply.
    export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
    set-up-solo-services cloudflare --repo-dir . --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js > cloudflare_summary.json
 
-   Then say "done".  You can delete the key at Cloudflare afterwards: nothing keeps it.
+   If a host already points somewhere else, the command shows what is there and asks whether to keep it for now (press Enter) or replace it now (type "replace").  Keep it if a live site is already there.
+   Then say "done".  If you kept existing DNS for now, hold on to the Cloudflare key until the new server is tested in the next part; otherwise you can delete the key at Cloudflare afterwards.
    ```
 
    Fill the command before you show it: `--apps` gets one
@@ -294,8 +295,23 @@ the compact map in the same reply.
 
    For an app with uploads, also add the R2 address the app reads to its
    `env`, under the setting name the app's code uses, such as
-   `R2_ENDPOINT: https://ACCOUNT_ID.r2.cloudflarestorage.com`. Delete
-   `cloudflare_summary.json`, and commit the settings and the
+   `R2_ENDPOINT: https://ACCOUNT_ID.r2.cloudflarestorage.com`.
+
+   Check `pending_dns_hosts` in `cloudflare_summary.json` before deleting
+   the file. When `pending_dns_hosts` is present and non-empty, the person
+   chose to keep existing live DNS for those hosts until `solo01` is ready:
+   record the pending host(s) and their existing records (type, content,
+   proxied state, and any covering wildcard name) in `notes` on
+   `the_site_is_reachable_only_through_the_cloudflare_tunnel` in
+   `monkeymaxxing_solo_checklist.yml` before deleting
+   `cloudflare_summary.json`, so a fresh session in
+   [Install everything and go live](04_install_everything_and_go_live.md)
+   still knows cutover is pending and has the rollback values. Remind the
+   person to keep their Cloudflare API token until part 3 verifies `solo01`
+   locally and runs the one-command `--replace-existing-dns` switch. When
+   `pending_dns_hosts` is absent or empty, DNS already points to the tunnel
+   and the person can delete their Cloudflare API token right away. Delete
+   `cloudflare_summary.json`, and commit the settings, checklist, and
    vault.
 
    **Check:** `set-up-solo-services secrets list --repo-dir .` lists

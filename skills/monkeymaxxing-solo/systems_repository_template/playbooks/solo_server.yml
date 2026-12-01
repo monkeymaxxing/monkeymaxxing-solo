@@ -570,14 +570,16 @@ fleet_stages:
         time_limit: 3h
         shell:
           script: |
+            set -eu
             file=/var/lib/solo-restore-check/last-result.json
             if [ -f "$file" ] && python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("result") == "passed" else 1)' "$file"; then
               exit 0
             fi
-            runuser -u postgres -- /usr/local/sbin/back_up_the_database diff
-            systemctl start solo_restore_check.service
+            runuser -u postgres -- /usr/local/sbin/back_up_the_database diff || exit 1
+            systemctl start solo_restore_check.service || exit 1
             exit 2
           dryrun: |
+            set -eu
             file=/var/lib/solo-restore-check/last-result.json
             if [ -f "$file" ] && python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("result") == "passed" else 1)' "$file"; then
               exit 0

@@ -71,8 +71,21 @@ another company.
    what is new. The person makes a new Cloudflare key with the same
    permissions as in the initial setup's
    [Create your server and Cloudflare](../initial_setup/03_create_your_server_and_cloudflare.md),
-   step 6, and runs the command in their own terminal. Use the same
-   `--backup-bucket` as before.
+   step 6, and runs the command in their own terminal, redirecting its
+   summary to `cloudflare_summary.json`. Use the same `--backup-bucket`
+   and `--lock-days` (`backups.lock_backups_against_deletion_for_days`) as
+   in `mmx_project_settings.yml`.
+
+   Read `cloudflare_summary.json` and check `pending_dns_hosts` before
+   deleting it. When `pending_dns_hosts` is non-empty (the new app's host
+   already points to a live site and the person chose to keep it for now),
+   record the pending host and its existing records in `notes` on
+   `the_site_is_reachable_only_through_the_cloudflare_tunnel` in
+   `monkeymaxxing_solo_checklist.yml` and remind the person to keep the
+   Cloudflare API token until step 7 switches DNS. Leave
+   `public_site_checks_run: true` untouched so the outside alarm keeps
+   watching every existing live app without interruption, and finish the
+   local check and DNS cutover in step 7 right after `mmx run solo_server`.
 
    **Check:** `set-up-solo-services secrets list --repo-dir .` lists
    `blog_R2_ACCESS_KEY_ID` and `blog_R2_SECRET_ACCESS_KEY` for an app with
@@ -101,9 +114,25 @@ another company.
    tunnel, MMWatchdog, and the outside alarm's checks, and leaves the other
    apps running.
 
+   When step 5 recorded pending DNS for the new app, first check it locally
+   through Caddy over WireGuard on `solo01`
+   (`ssh -F ssh/config root@10.20.1.1 "curl -sS -o /dev/null -w '%{http_code}\n' -H 'Host: blog.example.org' -H 'X-Forwarded-Proto: https' 'http://127.0.0.1/health'"`
+   prints `200`). If this host already serves a live app with data or
+   uploads, pause writes on the old host, finish copying its database and
+   uploads to `solo01`, and verify a real record before switching DNS. Then
+   ask the person to run the same `set-up-solo-services cloudflare` command
+   with `--replace-existing-dns` added (`> /dev/null`) and delete the
+   Cloudflare API token afterward.
+
    **Check:** `curl -sS -o /dev/null -w '%{http_code}\n' https://blog.example.org/health`
-   prints `200`. The next restore test runs the new app's check queries.
-   Mark the new app's checklist items `done` after their checks.
+   prints `200`. When you just switched existing DNS, also confirm the
+   request reached `solo01` (rather than a cached `200` from the old site)
+   by requesting `https://blog.example.org/health?cutover_check=1` and
+   seeing it in the new app's container log on `solo01`
+   (`ssh -F ssh/config root@10.20.1.1 "journalctl -u 'blog-web-*' -n 50 --no-pager"`),
+   then clear the pending DNS `notes` in `monkeymaxxing_solo_checklist.yml`,
+   commit, and push. The next restore test runs the new app's check
+   queries. Mark the new app's checklist items `done` after their checks.
 
 8. **Tell the person** in one line, with the new address, and update the
    README's links.
