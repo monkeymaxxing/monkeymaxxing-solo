@@ -18,7 +18,7 @@ and the same app contract as the Monkeymaxxing Stack, compressed onto one
 server and two hosting accounts: any server provider, and Cloudflare's free plan.
 
 > [!NOTE]
-> **Early release (`v0.2.0`).** Solo's design is in
+> **Early release (`v0.2.1`).** Solo's design is in
 > [docs/design.md](docs/design.md), and the required outcomes are in
 > [docs/acceptance.md](docs/acceptance.md). Report rough spots or bugs as
 > [CONTRIBUTING.md](CONTRIBUTING.md) says.
@@ -128,7 +128,7 @@ cp -R ~/monkeymaxxing-solo/skills/monkeymaxxing-solo ~/.gemini/skills/
 
 Copy the directory; never symlink it. With a symlink, Claude Code asks your
 permission each time it reads the skill outside your working folders, even in
-auto mode. Check out a release tag (such as `v0.2.0`), not `main`: between
+auto mode. Check out a release tag (such as `v0.2.1`), not `main`: between
 releases, `main` can reference unreleased program versions that the setup
 refuses.
 
