@@ -25,6 +25,11 @@ check_groups:
         fail_when_measurement_above:
           cpu_used_percent: 70
         alert_severity: warn
+        alert_text:
+          what_is_checked: Server CPU usage
+          title_when_failing: Server CPU is over 70%
+          title_when_ok_again: Server CPU is back below 70%
+          explanation: solo01 stayed above 70% CPU for 15 minutes. Your site may feel slow under spikes; consider moving to a bigger server.
 {{- if $public_interface }}
       # 600 Mbit/s is 60% of a 1 Gbit/s port, the usual port of a rented
       # server.
@@ -34,6 +39,11 @@ check_groups:
           received_mbit_per_second: 600
           sent_mbit_per_second: 600
         alert_severity: warn
+        alert_text:
+          what_is_checked: Network traffic
+          title_when_failing: Network traffic is over 600 Mbit/s
+          title_when_ok_again: Network traffic is back below 600 Mbit/s
+          explanation: Sustained traffic above 60% of a 1 Gbit/s port leaves little headroom for spikes.
 {{- end }}
 
   # Caddy and the tunnel connector bring each request in. They run as
@@ -53,6 +63,11 @@ check_groups:
           systemd_unit: caddy.service
           fail_when: the_unit_is_not_active
         alert_severity: warn
+        alert_text:
+          what_is_checked: Caddy web server
+          title_when_failing: Caddy web server is not running
+          title_when_ok_again: Caddy web server is running again
+          explanation: Caddy passes requests from Cloudflare to your apps on solo01. Check journalctl -u caddy.service to see why it stopped.
       # cloudflared's readiness, at the metrics address in its unit
       # (roles/apps_and_tunnel/main.yml): 200 while it holds at least one
       # connection to Cloudflare.
@@ -60,6 +75,11 @@ check_groups:
         http:
           url: http://127.0.0.1:20241/ready
         alert_severity: warn
+        alert_text:
+          what_is_checked: Cloudflare tunnel connection
+          title_when_failing: Cloudflare tunnel is disconnected
+          title_when_ok_again: Cloudflare tunnel is connected again
+          explanation: cloudflared has no open connection to Cloudflare, so visitors cannot reach your apps.
 {{- range $app_name, $app := .inputs.apps }}
 {{- $public_host_name := index $.inputs.public_host_names $app_name }}
 {{- if not $public_host_name }}{{ fail (printf "public_host_names has no host name for %s" $app_name) }}{{ end }}
@@ -72,6 +92,11 @@ check_groups:
             Host: {{ $public_host_name }}
             X-Forwarded-Proto: https
         alert_severity: warn
+        alert_text:
+          what_is_checked: "App {{ $app_name }} health check"
+          title_when_failing: "{{ $app_name }} is not answering health checks"
+          title_when_ok_again: "{{ $app_name }} is answering health checks again"
+          explanation: "{{ $app_name }} failed its local health check through Caddy on solo01."
 {{- end }}
 {{- /* An app whose jobs_command is "" has no job container, so it has no job check. */ -}}
 {{- $some_app_has_jobs := false -}}

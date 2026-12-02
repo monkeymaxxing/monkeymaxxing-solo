@@ -100,7 +100,7 @@ class SoftwarePinsTest(unittest.TestCase):
 
     def test_the_programs_are_the_ones_the_stack_v0_3_0_was_tested_with(self):
         self.assertEqual(sorted(self.software), ["doubleshell", "mmwatchdog", "mmx"])
-        self.assertEqual({name: pin["version"] for name, pin in self.software.items()}, {"mmx": "0.2.2", "doubleshell": "0.1.2", "mmwatchdog": "0.4.1"})
+        self.assertEqual({name: pin["version"] for name, pin in self.software.items()}, {"mmx": "0.2.2", "doubleshell": "0.1.2", "mmwatchdog": "0.5.0"})
 
     def test_every_pin_has_a_real_checksum_and_an_address_that_names_its_version(self):
         for name, pin in self.software.items():
@@ -231,7 +231,7 @@ class WhatTheTemplateHoldsTest(unittest.TestCase):
         text = read(TEMPLATE / "monkeymaxxing_solo_checklist.yml")
         before_the_section, section = text.split("what_solo_leaves_out:")
         self.assertIn("What Solo leaves out (when to upgrade to the Monkeymaxxing Stack)", section)
-        self.assertRegex(text, r'(?m)^solo_version: "0\.1\.2"$')
+        self.assertRegex(text, r'(?m)^solo_version: "0\.2\.0"$')
         self.assertRegex(text, r'(?m)^solo_commit: ""$')
         for word in ("pg_auto_failover", "pgbouncer", "systems_desk", "desk01", "util01", "staging01", "backblaze", "b2_s3"):
             live = "\n".join(line for line in before_the_section.splitlines() if not line.strip().startswith("#"))

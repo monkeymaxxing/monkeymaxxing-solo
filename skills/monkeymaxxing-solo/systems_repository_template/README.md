@@ -36,7 +36,10 @@ Cloudflare (free plan): your domain, a cache, an attack filter, a private tunnel
   the newest backup into a throwaway Postgres (no network port) and checks
   your data: the restore test.
 - **MMWatchdog** watches disks, memory, services, Postgres, backups,
-  security updates, and known exploited flaws, and alerts you.
+  security updates, and known exploited flaws. Alerts come in three levels:
+  **SOS** wakes you for urgent problems, **Warning** sends a normal
+  notification for daytime attention, and **Info** stays quietly in
+  `mmwatchdog events` on `solo01` unless you choose to forward Info alerts.
 - **The outside alarm,** a small program in your own Cloudflare account,
   alerts you when `solo01` goes silent, and when your site stops
   answering from the internet.

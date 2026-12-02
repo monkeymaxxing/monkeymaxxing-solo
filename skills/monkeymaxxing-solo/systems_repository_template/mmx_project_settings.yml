@@ -139,7 +139,7 @@ vars:
   # The pinned release of each program the server downloads or your laptop
   # installs. A SHA-256 of zeros marks a copy of a checkout that is not a
   # release: playbooks/solo_server.yml refuses it before it changes anything.
-  # These are the releases the Monkeymaxxing Stack v0.7.2 was tested with.
+  # These are the releases the Monkeymaxxing Stack v0.8.0 was tested with.
   solo_software:
     mmx:
       version: "0.2.2"
@@ -159,9 +159,9 @@ vars:
         macos-amd64: "4569d405dfc8e4edfcd6b3457728b76717a6f64ab6f7e0c560d561513df522f7"
         macos-arm64: "f6aa2793ac27f4d05523a8dfe07f65be7b0fda387a08385947ea99e90b601110"
     mmwatchdog:
-      version: "0.4.1"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.4.1/mmwatchdog-0.4.1-linux-amd64.tar.gz
-      sha256: "5b03a4700c208b67c39831e121a167efc28af67f6952566db391f1f9bfc59e58"
+      version: "0.5.0"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.5.0/mmwatchdog-0.5.0-linux-amd64.tar.gz
+      sha256: "72a506ef78c7698b411e1084c420b45b2e5a15e2c096937e5a41f3fa78a7b3a3"
 
   # Plain Postgres from Debian 13, one cluster named main. Debian 13 ships
   # Postgres 17, supported with security fixes until November 2029. A major

@@ -145,6 +145,7 @@ the live screen.
    in Cloudflare, and the restore test passed.
 
    You have no regular duty: your server alerts you when something needs you.
+   Alerts come in three levels: SOS wakes you for urgent problems, Warning sends a normal notification for daytime attention, and Info stays in your server's event log (`mmwatchdog events`) so routine activity does not disturb you.
    To take a look anytime, say "Review my system." It takes about 10 minutes.
    Your settings and what to ask me are in the README of acme_systems at GitHub.
 

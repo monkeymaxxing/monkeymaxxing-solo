@@ -23,6 +23,11 @@ check_groups:
       postgres_answers:
         postgresql: {}
         alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres database
+          title_when_failing: Postgres is not responding
+          title_when_ok_again: Postgres is responding again
+          explanation: Postgres did not answer a local connection check on solo01.
       # Postgres numbers transactions. Near 100 percent, Postgres refuses
       # every write until a long vacuum finishes, while reads keep working.
       # A healthy server reads about 5 to 10, and Postgres's own emergency
@@ -34,6 +39,11 @@ check_groups:
         fail_when_measurement_above:
           transaction_ids_used_before_wraparound_percent: 50
         alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres transaction ID wraparound
+          title_when_failing: Postgres transaction IDs are over 50% to wraparound
+          title_when_ok_again: Postgres transaction IDs are back below 50%
+          explanation: Near 100%, Postgres refuses writes until a long vacuum finishes. Find what is blocking vacuum before it gets close.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
       # Reason for 70%: leaves room for a burst and for the apps' own
       # connection pools. Reason for warn: new connections fail only near 100%.
@@ -43,6 +53,11 @@ check_groups:
           connections_used_percent: 70
         alert_severity: warn
         alert_after_failing_for: 15m
+        alert_text:
+          what_is_checked: Postgres connection usage
+          title_when_failing: Postgres connections are over 70% full
+          title_when_ok_again: Postgres connections are back below 70%
+          explanation: New database connections will fail near 100%. Tune your app connection pools or plan a bigger database setup.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
 
   # What to do: rerun the backup. archive_timeout is 60 seconds, so a segment
@@ -62,6 +77,11 @@ check_groups:
         fail_when_measurement_above:
           wal_archive_lag_seconds: 300
         alert_severity: warn
+        alert_text:
+          what_is_checked: Database backup streaming
+          title_when_failing: Database backup streaming is over 5 minutes behind
+          title_when_ok_again: Database backup streaming is caught up
+          explanation: Postgres write-ahead log archiving to Cloudflare R2 is stuck. Every minute behind is data a restore cannot recover yet.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
 
   # What to do: rerun the backup. pgBackRest takes a daily backup, and the
@@ -81,6 +101,11 @@ check_groups:
         fail_when_measurement_above:
           latest_backup_age_hours: 26
         alert_severity: warn
+        alert_text:
+          what_is_checked: Daily database backup
+          title_when_failing: Daily database backup is overdue
+          title_when_ok_again: Daily database backup succeeded
+          explanation: No fresh pgBackRest backup completed in the last 26 hours, or pgBackRest reported an error. Earlier backups still restore.
 
   # The weekly local restore check (/usr/local/sbin/run_local_restore_check)
   # restores the newest backup into a throwaway Postgres and runs each
@@ -117,3 +142,8 @@ check_groups:
             print("the last weekly local restore check passed, backup " + str(result.get("backup_label", "")))
             PYTHON
         alert_severity: warn
+        alert_text:
+          what_is_checked: Weekly backup restore test
+          title_when_failing: Weekly backup restore test failed or is overdue
+          title_when_ok_again: Weekly backup restore test passed
+          explanation: The latest automated restore test failed or has not passed in the last 8 days. Check the details below and the restore test logs on solo01.

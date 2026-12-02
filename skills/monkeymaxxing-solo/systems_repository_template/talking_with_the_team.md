@@ -257,6 +257,9 @@ documentation.
 | Maintenance window | The person's weekly UTC hour (`maintenance_window` in `mmx_project_settings.yml`) for reboots. |
 | Alert pause | MMWatchdog's own maintenance, during a reboot, so the reboot sends no false alert. Say "alert pause" so the pause is not confused with the maintenance window. |
 | MMWatchdog | The program on `solo01` that checks disks, memory, services, Postgres, backups, security updates, and known exploited flaws, and alerts the person. |
+| SOS | An urgent alert that wakes the person, even at night, and repeats on Pushover until acknowledged. |
+| Warning | An alert for something that needs attention during the day without waking the person. |
+| Info | A routine event recorded quietly in `mmwatchdog events` on `solo01` so non-actionable activity does not disturb the person. |
 | Outside alarm | A small program, a Cloudflare Worker, in the person's own Cloudflare account. `solo01` checks in with it every minute. When the check-ins stop, it sends the held alert. It also asks each app's public health URL every 5 minutes. |
 | Check-in | `solo01`'s message to the outside alarm every minute: "still alive", with the alerts to send if it stops. |
 | Cloudflare | The company in front of the site: DNS, cache, attack filter, the tunnel, R2 storage, and the outside alarm, on the free plan. |
