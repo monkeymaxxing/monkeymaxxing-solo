@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -32,7 +34,15 @@ type mmxVault struct {
 }
 
 func (v mmxVault) run(standardInput string, arguments ...string) (string, string, error) {
-	command := exec.Command("mmx", append([]string{"secrets"}, arguments...)...)
+	mmxPath := findMMXBinary()
+	args := []string{"secrets"}
+	if os.Getenv("MMX_VAULT_PASSWORD_FILE") == "" {
+		if passphraseFile := defaultVaultPassphraseFile(v.repositoryDirectory); passphraseFile != "" {
+			args = append(args, "--vault-password-file", passphraseFile)
+		}
+	}
+	args = append(args, arguments...)
+	command := exec.Command(mmxPath, args...)
 	command.Dir = v.repositoryDirectory
 	if standardInput != "" {
 		command.Stdin = strings.NewReader(standardInput)
@@ -44,6 +54,54 @@ func (v mmxVault) run(standardInput string, arguments ...string) (string, string
 		err = errors.New("mmx is not installed, or it is not on your PATH")
 	}
 	return output.String(), errorOutput.String(), err
+}
+
+func findMMXBinary() string {
+	if exe, err := os.Executable(); err == nil {
+		sibling := filepath.Join(filepath.Dir(exe), "mmx")
+		if info, statErr := os.Stat(sibling); statErr == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return sibling
+		}
+	}
+	return "mmx"
+}
+
+func defaultVaultPassphraseFile(repositoryDirectory string) string {
+	data, err := os.ReadFile(filepath.Join(repositoryDirectory, "mmx_project_settings.yml"))
+	if err != nil {
+		return ""
+	}
+	projectName := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "project_name:") {
+			continue
+		}
+		value := strings.TrimSpace(strings.TrimPrefix(trimmed, "project_name:"))
+		if strings.HasPrefix(value, "#") {
+			continue
+		}
+		if idx := strings.Index(value, " #"); idx >= 0 {
+			value = strings.TrimSpace(value[:idx])
+		}
+		value = strings.Trim(value, `"'`)
+		if value != "" {
+			projectName = value
+			break
+		}
+	}
+	if projectName == "" {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	candidate := filepath.Join(home, ".config", "mmx", "vault-passphrase-"+projectName)
+	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		return candidate
+	}
+	return ""
 }
 
 func (v mmxVault) keyNames() (map[string]bool, error) {

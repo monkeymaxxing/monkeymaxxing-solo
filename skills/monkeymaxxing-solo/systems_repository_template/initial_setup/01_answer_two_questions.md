@@ -176,7 +176,7 @@ Then ask the first question in the same reply.
    - **doubleshell:** the release that `solo_software.doubleshell` pins,
      never a newer one. Download `doubleshell-VERSION-PLATFORM.tar.gz` for
      the laptop's platform from the folder of the pin's `download_url`,
-     such as `doubleshell-0.1.2-macos-arm64.tar.gz`, and check its SHA-256
+     such as `doubleshell-0.1.3-macos-arm64.tar.gz`, and check its SHA-256
      against `laptop_archive_sha256` for that platform. A SHA-256 that
      differs stops the install. Copy the binary to `~/.local/bin`, as
      [doubleshell installation](https://github.com/monkeymaxxing/doubleshell#install)
@@ -185,18 +185,19 @@ Then ask the first question in the same reply.
      you use, `solo_version` in the skill's
      `systems_repository_template/monkeymaxxing_solo_checklist.yml`. When
      `~/.local/bin/set-up-solo-services --version` already prints that
-     version, keep it. Otherwise build it with Go 1.24 or newer from Solo's
-     repository at the release's tag:
+     version, keep it. Otherwise download
+     `set-up-solo-services-VERSION-PLATFORM.tar.gz` for the laptop's platform
+     from the Solo release page, check its SHA-256 against the release's
+     `SHA256SUMS` (a mismatch stops the install), and copy the binary to
+     `~/.local/bin/set-up-solo-services`. If no prebuilt archive matches the
+     laptop's platform, build it with Go 1.24 or newer from Solo's repository
+     at the release's tag with the version embedded:
 
      ```sh
-     # On the laptop. VERSION: solo_version, such as 0.1.0.
+     # On the laptop. VERSION: solo_version, such as 0.2.2.
      git clone --depth 1 --branch vVERSION https://github.com/monkeymaxxing/monkeymaxxing-solo.git ~/.cache/monkeymaxxing-solo/source-vVERSION
-     cd ~/.cache/monkeymaxxing-solo/source-vVERSION/set_up_solo_services && go build -o ~/.local/bin/set-up-solo-services .
+     cd ~/.cache/monkeymaxxing-solo/source-vVERSION/set_up_solo_services && go build -ldflags "-X main.version=VERSION" -o ~/.local/bin/set-up-solo-services .
      ```
-
-     When the laptop has no Go, use the release's archive for the laptop's
-     platform from the release page, checked against the release's
-     `SHA256SUMS`, or install Go first.
 
    The laptop also needs Git, OpenSSH, and `ssh-keygen`. On Windows,
    every command runs inside WSL.

@@ -44,9 +44,7 @@ the live screen.
      4. Run this in your own terminal window, and paste the two keys when asked.
         The command asks for the API Token/Key first, then the User Key:
 
-   cd ~/code/acme_systems
-   export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
-   set-up-solo-services secrets set-pushover --repo-dir .
+   ~/.local/bin/set-up-solo-services secrets set-pushover --repo-dir ~/code/acme_systems
 
    Then say "done".
    ```

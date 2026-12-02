@@ -131,9 +131,7 @@ first comment line that says where it runs:
 
 ```sh
 # In your own terminal window, not through me:
-cd ~/code/acme_systems
-export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
-set-up-solo-services secrets set --repo-dir . --key container_registry_read_only_token --prompt "your GitHub read-only key"
+~/.local/bin/set-up-solo-services secrets set --repo-dir ~/code/acme_systems --key container_registry_read_only_token --prompt "your GitHub read-only key"
 ```
 
 Then wait for the person's "done", and check the result yourself:

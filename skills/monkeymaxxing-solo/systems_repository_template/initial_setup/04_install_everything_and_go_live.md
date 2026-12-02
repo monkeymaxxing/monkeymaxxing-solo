@@ -123,9 +123,7 @@ compact map already said it.
 
    ```sh
    # In your own terminal window, not through me:
-   cd ~/code/acme_systems
-   export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
-   set-up-solo-services cloudflare --repo-dir . --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js --replace-existing-dns > /dev/null
+   ~/.local/bin/set-up-solo-services cloudflare --repo-dir ~/code/acme_systems --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js --replace-existing-dns --summary-file /dev/null
    ```
 
    Tell the person they can delete the Cloudflare API token at Cloudflare

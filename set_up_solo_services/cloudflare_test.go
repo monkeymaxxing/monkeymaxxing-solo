@@ -927,3 +927,77 @@ func TestR2CredentialsFollowCloudflaresRule(t *testing.T) {
 		t.Errorf("credentials %q %q", id, secret)
 	}
 }
+
+func TestCloudflareSummaryFileWritesJSONAndLeavesStdoutClean(t *testing.T) {
+	s := newCloudflareSetUp(t)
+	summaryPath := filepath.Join(t.TempDir(), "cloudflare-summary.json")
+	s.mustRun("--summary-file", summaryPath)
+	if s.stdout.Len() != 0 {
+		t.Errorf("stdout should be empty with --summary-file, got %q", s.stdout.String())
+	}
+	raw, err := os.ReadFile(summaryPath)
+	if err != nil {
+		t.Fatalf("read summary file: %v", err)
+	}
+	var summary cloudflareSummary
+	if err := json.Unmarshal(raw, &summary); err != nil {
+		t.Fatalf("summary file is not valid JSON: %v\n%s", err, raw)
+	}
+	if summary.AccountID != fakeAccountID || summary.TunnelID != fakeTunnelID {
+		t.Errorf("unexpected summary: %+v", summary)
+	}
+	s.requireNoSecret(s.everySecret()...)
+}
+
+type failingVault struct{ err error }
+
+func (f failingVault) keyNames() (map[string]bool, error) { return nil, f.err }
+func (f failingVault) set(string, string, bool) error     { return f.err }
+func (f failingVault) addRandom(string, int, bool) error  { return f.err }
+
+func TestCloudflareChecksVaultBeforePromptingForToken(t *testing.T) {
+	s := newCloudflareSetUp(t)
+	s.environment.openVault = func(string) vault { return failingVault{err: fmt.Errorf("vault passphrase missing")} }
+	if code := s.run(s.arguments()...); code != 1 {
+		t.Fatalf("code %d, want 1", code)
+	}
+	if len(s.prompts) != 0 {
+		t.Errorf("prompted for Cloudflare token even though the vault could not be unlocked: %q", s.prompts)
+	}
+	if !strings.Contains(s.stderr.String(), "vault passphrase missing") {
+		t.Errorf("stderr %q", s.stderr.String())
+	}
+}
+
+func TestDefaultVaultPassphraseFileFromProjectSettings(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	repo := t.TempDir()
+
+	// Empty / commented project_name returns "".
+	if err := os.WriteFile(filepath.Join(repo, "mmx_project_settings.yml"), []byte("project_name: # the setup fills it\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := defaultVaultPassphraseFile(repo); got != "" {
+		t.Fatalf("empty project_name returned %q", got)
+	}
+
+	// Real project_name returns path only when the passphrase file exists.
+	if err := os.WriteFile(filepath.Join(repo, "mmx_project_settings.yml"), []byte("project_name: acme_systems # comment\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := defaultVaultPassphraseFile(repo); got != "" {
+		t.Fatalf("missing passphrase file returned %q", got)
+	}
+	passDir := filepath.Join(home, ".config", "mmx")
+	if err := os.MkdirAll(passDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	passPath := filepath.Join(passDir, "vault-passphrase-acme_systems")
+	if err := os.WriteFile(passPath, []byte("secret-passphrase\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := defaultVaultPassphraseFile(repo); got != passPath {
+		t.Fatalf("defaultVaultPassphraseFile = %q, want %q", got, passPath)
+	}
+}

@@ -213,6 +213,7 @@ the compact map in the same reply.
 
    cd ~/code/acme_systems && ~/.local/bin/mmx secrets write-passphrase-file
 
+   Keep that passphrase file on your laptop for Solo (do not delete it afterwards) so deploys and secret updates work without re-prompting.
    Then say "done".
    ```
 
@@ -261,9 +262,7 @@ the compact map in the same reply.
         Under Zone Resources, choose example.org.  Create the token and copy it.
      5. Run this in your own terminal window, and paste the key when asked:
 
-   cd ~/code/acme_systems
-   export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
-   set-up-solo-services cloudflare --repo-dir . --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js > cloudflare_summary.json
+   ~/.local/bin/set-up-solo-services cloudflare --repo-dir ~/code/acme_systems --domain example.org --apps shop=example.org:acme-shop-uploads --backup-bucket acme-systems-backups --worker-file ~/.claude/skills/monkeymaxxing-solo/worker/solo_outside_alarm_worker.js --summary-file ~/code/acme_systems/cloudflare_summary.json
 
    If a host already points somewhere else, the command shows what is there and asks whether to keep it for now (press Enter) or replace it now (type "replace").  Keep it if a live site is already there.
    Then say "done".  If you kept existing DNS for now, hold on to the Cloudflare key until the new server is tested in the next part; otherwise you can delete the key at Cloudflare afterwards.
@@ -358,9 +357,7 @@ the compact map in the same reply.
      3. Click "Generate token" and copy it.
      4. Run this in your own terminal window, and paste the key when asked:
 
-   cd ~/code/acme_systems
-   export PATH="$HOME/.local/bin:$PATH" MMX_VAULT_PASSWORD_FILE="$HOME/.config/mmx/vault-passphrase-acme_systems"
-   set-up-solo-services secrets set --repo-dir . --key container_registry_read_only_token --prompt "your GitHub read-only key"
+   ~/.local/bin/set-up-solo-services secrets set --repo-dir ~/code/acme_systems --key container_registry_read_only_token --prompt "your GitHub read-only key"
 
    Then say "done".
    ```
@@ -399,9 +396,9 @@ the compact map in the same reply.
   A `never` handshake means UDP 443 does not reach the server: check the
   company's firewall and the address in `solo01.conf`.
 - **The laptop already has a doubleshell key** (step 1):
-  `create-wireguard-key` refuses to replace it. Keep it, and use its public
-  key: `wg pubkey < ~/.config/doubleshell/wireguard_private_key` prints it
-  where WireGuard tools are installed.
+  `create-wireguard-key` refuses to replace it. Keep it, and print its public
+  key with `~/.local/bin/doubleshell show-wireguard-public-key` (no WireGuard
+  tools needed).
 - **The domain is "Pending" at Cloudflare** (step 6): the command works
   anyway. Going live waits until Cloudflare shows the domain as "Active".
 - **The person's terminal cannot paste into a hidden prompt** (step 6):

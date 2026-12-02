@@ -135,6 +135,7 @@ func runCloudflare(e *environment, arguments []string) error {
 	workerName := flags.String("worker-name", "solo-outside-alarm", "the outside alarm Worker's name")
 	workerFile := flags.String("worker-file", "", "path to solo_outside_alarm_worker.js")
 	tokenFile := flags.String("token-file", "", "a file (mode 0600) that holds the Cloudflare API token, instead of the hidden prompt")
+	summaryFile := flags.String("summary-file", "", "write the JSON summary to this file instead of standard output")
 	replaceExistingDNS := flags.Bool("replace-existing-dns", false, "replace existing A, AAAA, CNAME, HTTPS, or SVCB records for the apps' hosts without asking")
 	if err := parseFlags(flags, arguments); err != nil {
 		return err
@@ -172,6 +173,12 @@ func runCloudflare(e *environment, arguments []string) error {
 		return fmt.Errorf("cannot read --worker-file: %v", err)
 	}
 
+	store := e.openVault(*repositoryDirectory)
+	saved, err := store.keyNames()
+	if err != nil {
+		return err
+	}
+
 	var token string
 	if *tokenFile != "" {
 		token, err = readTokenFile(*tokenFile)
@@ -185,11 +192,6 @@ func runCloudflare(e *environment, arguments []string) error {
 		return fmt.Errorf("the Cloudflare API token has a space or a quote in it. Check that you pasted the whole token and nothing else")
 	}
 
-	store := e.openVault(*repositoryDirectory)
-	saved, err := store.keyNames()
-	if err != nil {
-		return err
-	}
 	client := &cloudflareClient{baseURL: e.cloudflareAPIURL, token: token, httpClient: e.httpClient}
 
 	e.say("Checking the Cloudflare API token.")
@@ -320,6 +322,13 @@ func runCloudflare(e *environment, arguments []string) error {
 	encoded, err := json.MarshalIndent(summary, "", "  ")
 	if err != nil {
 		return err
+	}
+	if *summaryFile != "" {
+		if err := os.WriteFile(*summaryFile, append(encoded, '\n'), 0o644); err != nil {
+			return fmt.Errorf("cannot write --summary-file: %v", err)
+		}
+		e.say("Saved summary to %s.", *summaryFile)
+		return nil
 	}
 	fmt.Fprintln(e.stdout, string(encoded))
 	return nil
