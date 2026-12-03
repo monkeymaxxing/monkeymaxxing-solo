@@ -35,15 +35,14 @@ type mmxVault struct {
 
 func (v mmxVault) run(standardInput string, arguments ...string) (string, string, error) {
 	mmxPath := findMMXBinary()
-	args := []string{"secrets"}
-	if os.Getenv("MMX_VAULT_PASSWORD_FILE") == "" {
-		if passphraseFile := defaultVaultPassphraseFile(v.repositoryDirectory); passphraseFile != "" {
-			args = append(args, "--vault-password-file", passphraseFile)
-		}
-	}
-	args = append(args, arguments...)
+	args := append([]string{"secrets"}, arguments...)
 	command := exec.Command(mmxPath, args...)
 	command.Dir = v.repositoryDirectory
+	if os.Getenv("MMX_VAULT_PASSWORD_FILE") == "" {
+		if passphraseFile := defaultVaultPassphraseFile(v.repositoryDirectory); passphraseFile != "" {
+			command.Env = append(os.Environ(), "MMX_VAULT_PASSWORD_FILE="+passphraseFile)
+		}
+	}
 	if standardInput != "" {
 		command.Stdin = strings.NewReader(standardInput)
 	}

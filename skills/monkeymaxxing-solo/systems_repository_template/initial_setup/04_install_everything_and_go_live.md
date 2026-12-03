@@ -44,9 +44,11 @@ compact map already said it.
 
 2. **Install everything.** The person already approved the initial install
    with "go", so do not pause to ask for approval after `mmx dryrun solo_server`.
-   Go straight into `mmx run solo_server` and run it to completion (about
-   10 to 20 minutes; do not pause and wait for a reply from the person
-   while it runs).
+   Go straight into `mmx run solo_server` and run it in the foreground (not
+   in the background) to completion before ending your reply (about 10 to 20
+   minutes; do not end your turn or wait for a reply from the person while it
+   runs — stopping a background command mid-run leaves `solo01`'s lock held
+   until the first job exits).
 
    ```sh
    # On the laptop, in the systems repository.
