@@ -231,7 +231,7 @@ class WhatTheTemplateHoldsTest(unittest.TestCase):
         text = read(TEMPLATE / "monkeymaxxing_solo_checklist.yml")
         before_the_section, section = text.split("what_solo_leaves_out:")
         self.assertIn("What Solo leaves out (when to upgrade to the Monkeymaxxing Stack)", section)
-        self.assertRegex(text, r'(?m)^solo_version: "0\.2\.2"$')
+        self.assertRegex(text, r'(?m)^solo_version: "0\.3\.0"$')
         self.assertRegex(text, r'(?m)^solo_commit: ""$')
         for word in ("pg_auto_failover", "pgbouncer", "systems_desk", "desk01", "util01", "staging01", "backblaze", "b2_s3"):
             live = "\n".join(line for line in before_the_section.splitlines() if not line.strip().startswith("#"))

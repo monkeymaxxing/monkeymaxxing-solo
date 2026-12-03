@@ -194,7 +194,7 @@ Then ask the first question in the same reply.
      at the release's tag with the version embedded:
 
      ```sh
-     # On the laptop. VERSION: solo_version, such as 0.2.2.
+     # On the laptop. VERSION: solo_version, such as 0.3.0.
      git clone --depth 1 --branch vVERSION https://github.com/monkeymaxxing/monkeymaxxing-solo.git ~/.cache/monkeymaxxing-solo/source-vVERSION
      cd ~/.cache/monkeymaxxing-solo/source-vVERSION/set_up_solo_services && go build -ldflags "-X main.version=VERSION" -o ~/.local/bin/set-up-solo-services .
      ```
