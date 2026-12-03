@@ -151,7 +151,9 @@ items:
       `ssh solo01 true` works through doubleshell. From outside the WireGuard
       network, a connection to solo01's public address on TCP port 22 gets no
       answer. `sshd -T` on solo01 lists only listenaddress 10.20.1.1 and
-      permitrootlogin without-password.
+      permitrootlogin without-password. `wg show wg0` on solo01 shows
+      `preshared key: (hidden)` for the laptop peer, and
+      `~/.config/doubleshell/solo01.conf` has mode 600.
   - id: the_firewall_admits_only_wireguard
     title: The firewall admits only UDP 443 and UDP 51820 from the internet
     state: open

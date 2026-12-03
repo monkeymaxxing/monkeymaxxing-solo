@@ -32,6 +32,7 @@ TEST_VAULT_PASSPHRASE = "a test passphrase that protects nothing real"
 # template's example app "shop" and the outside alarm, while alerts are off
 # (alert_destination.enabled is false in the template).
 TEST_VAULT_KEYS = [
+    "wireguard_preshared_key",
     "container_registry_read_only_token",
     "cloudflare_tunnel_token",
     "outside_alarm_check_in_token",

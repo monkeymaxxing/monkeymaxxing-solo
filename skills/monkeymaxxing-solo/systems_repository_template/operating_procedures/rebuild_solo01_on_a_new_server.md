@@ -52,13 +52,26 @@ restore the database.
    `inventories/servers.yml`.
 
 3. **The private connection.** Run step 3 of the same setup file on the new
-   server. Then replace the old values: `wireguard_public_key` in
+   server. That makes a fresh WireGuard preshared key in
+   `~/.config/doubleshell/solo01.preshared_key`, transfers it to the new
+   `solo01` over SSH stdin, and writes `~/.config/doubleshell/solo01.conf`
+   with mode `600`. Then replace the old values: `wireguard_public_key` in
    `inventories/servers.yml`, the `10.20.1.1` line in `ssh/known_hosts`,
-   and `PublicKey` and `Endpoint` in `~/.config/doubleshell/solo01.conf`.
+   and `wireguard_preshared_key` in `secrets_vault.age` (reading from the
+   temporary file over stdin, then deleting it):
+
+   ```sh
+   # On the laptop, in the systems repository, with the two settings of "Running MMX from the laptop".
+   # Omit --replace if secrets_vault.age does not hold wireguard_preshared_key yet.
+   mmx secrets set --vault secrets_vault.age --replace wireguard_preshared_key < ~/.config/doubleshell/solo01.preshared_key
+   rm -f ~/.config/doubleshell/solo01.preshared_key
+   ```
+
    Commit ("Rebuild solo01 on a new server: the old one is dead") and push.
 
    **Check:** `ssh -F ssh/config root@10.20.1.1 hostname` answers from the
-   new server.
+   new server, `~/.config/doubleshell/solo01.conf` has mode `600`, and
+   `~/.config/doubleshell/solo01.preshared_key` is deleted.
 
 4. **Restore the database first.**
 
@@ -116,8 +129,9 @@ Never create a server with another Debian release than the one
 
 ## After a lost or stolen laptop
 
-The old laptop held the SSH key, the WireGuard key, and the vault
-passphrase file. Treat each as known to someone else.
+The old laptop held the SSH key, the WireGuard key, the WireGuard preshared
+key (`~/.config/doubleshell/solo01.conf`), and the vault passphrase file.
+Treat each as known to someone else.
 
 1. Ask the person to power off the old `solo01` at the company's console at
    once.

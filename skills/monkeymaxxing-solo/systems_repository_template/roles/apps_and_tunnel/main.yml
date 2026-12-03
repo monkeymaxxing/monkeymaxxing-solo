@@ -524,7 +524,9 @@ node_tasks:
               # flight finish for up to 30 seconds (its grace period). Its
               # readiness, http://127.0.0.1:20241/ready, answers 200 while it
               # holds a connection to Cloudflare, and MMWatchdog asks it.
-              ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --metrics 127.0.0.1:20241 --config /etc/cloudflared/config.yml run
+              # --post-quantum enables hybrid post-quantum key agreement while
+              # keeping the default protocol (auto), preserving HTTP/2 fallback.
+              ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --post-quantum --metrics 127.0.0.1:20241 --config /etc/cloudflared/config.yml run
               Restart=on-failure
               RestartSec=5s
 

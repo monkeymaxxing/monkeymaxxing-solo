@@ -275,6 +275,48 @@ class WhatTheTemplateHoldsTest(unittest.TestCase):
             self.assertIn(line, role)
         self.assertEqual(role.count("ListenAddress"), 1)
 
+    def test_wireguard_uses_a_secret_preshared_key_and_cleans_up_the_staging_file(self):
+        playbook = read(TEMPLATE / "playbooks" / "solo_server.yml")
+        self.assertIn('wireguard_preshared_key: "{{ .secrets.wireguard_preshared_key }}"', playbook)
+        role = read(TEMPLATE / "roles" / "base_server" / "main.yml")
+        psk_input = role.split("wireguard_preshared_key:")[1].split("root_ssh_public_keys:")[0]
+        self.assertIn("required: true", psk_input)
+        self.assertIn("secret: true", psk_input)
+        self.assertIn("path: /etc/wireguard/wg0.preshared_key", role)
+        self.assertIn("state: absent", role.split("path: /etc/wireguard/wg0.preshared_key")[1].split("\n\n")[0])
+        wg0 = read(TEMPLATE / "roles" / "base_server" / "files" / "wireguard_wg0.conf")
+        peer_block = wg0.split("[Peer]")[1]
+        self.assertIn("PresharedKey = {{ .inputs.wireguard_preshared_key }}", peer_block)
+
+    def test_cloudflared_runs_with_post_quantum_and_default_auto_protocol(self):
+        role = read(TEMPLATE / "roles" / "apps_and_tunnel" / "main.yml")
+        match = re.search(r"(?m)^\s*ExecStart=(/usr/bin/cloudflared .+)$", role)
+        self.assertIsNotNone(match, "cloudflared ExecStart is missing")
+        exec_start = match.group(1)
+        self.assertIn("--post-quantum", exec_start)
+        self.assertNotIn("--protocol", exec_start)
+        config = read(TEMPLATE / "roles" / "apps_and_tunnel" / "files" / "cloudflared_config.yml")
+        self.assertNotIn("protocol:", config)
+
+    def test_setup_and_rebuild_handle_wireguard_preshared_key_safely(self):
+        setup = read(TEMPLATE / "initial_setup" / "03_create_your_server_and_cloudflare.md")
+        rebuild = read(TEMPLATE / "operating_procedures" / "rebuild_solo01_on_a_new_server.md")
+        agents = read(TEMPLATE / "AGENTS.md")
+        for text in (setup, rebuild, agents):
+            self.assertNotIn("holds no secret", text)
+        for needed in (
+            "doubleshell create-preshared-key",
+            "/etc/wireguard/wg0.preshared_key",
+            "PresharedKey = $preshared_key",
+            "PresharedKey = ${preshared_key}",
+            "rm -f /etc/wireguard/wg0.preshared_key",
+            "mmx secrets set --vault secrets_vault.age wireguard_preshared_key < ~/.config/doubleshell/solo01.preshared_key",
+            "rm -f ~/.config/doubleshell/solo01.preshared_key",
+        ):
+            self.assertIn(needed, setup)
+        self.assertIn("mmx secrets set --vault secrets_vault.age --replace wireguard_preshared_key < ~/.config/doubleshell/solo01.preshared_key", rebuild)
+        self.assertIn("rm -f ~/.config/doubleshell/solo01.preshared_key", rebuild)
+
     def test_cloud_init_disable_file_is_guarded_by_etc_cloud(self):
         role = read(TEMPLATE / "roles" / "base_server" / "main.yml")
         block = role.split("- id: turn_cloud_init_off_after_the_first_boot")[1].split("- id:")[0]

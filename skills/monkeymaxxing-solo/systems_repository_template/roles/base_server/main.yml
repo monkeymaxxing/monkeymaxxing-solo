@@ -21,6 +21,10 @@ inputs:
   laptop_wireguard_public_key:
     type: string
     required: true
+  wireguard_preshared_key:                  # 256-bit WireGuard preshared key shared with the laptop
+    type: string
+    required: true
+    secret: true
   root_ssh_public_keys:                     # exactly the keys that may log in as root
     type: list
     required: true
@@ -242,6 +246,12 @@ node_tasks:
       name: wg0
       template: files/wireguard_wg0.conf
       restore_unless_controller_confirms_within: 2m
+  # Clean up the first-boot preshared key staging file once MMX manages
+  # /etc/wireguard/wg0.conf.
+  - id: remove_the_first_boot_wireguard_preshared_key_file
+    file:
+      path: /etc/wireguard/wg0.preshared_key
+      state: absent
 
   # Journal size limits: a disk that fills with logs is the most common
   # outage of a new system.

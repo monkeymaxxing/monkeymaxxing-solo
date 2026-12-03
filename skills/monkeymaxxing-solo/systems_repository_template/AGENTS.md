@@ -35,7 +35,7 @@ The laptop holds the rest. None of these files is in this repository:
 | --- | --- |
 | `~/.ssh/solo01` and `~/.ssh/solo01.pub` | The SSH key that logs in to `solo01` as root. Its public half is in `root_ssh_public_keys`. |
 | `~/.config/doubleshell/wireguard_private_key` | The laptop's WireGuard key, made by `doubleshell create-wireguard-key`. |
-| `~/.config/doubleshell/solo01.conf` | doubleshell's description of `solo01`: its public key and its address on UDP 443. It holds no secret. |
+| `~/.config/doubleshell/solo01.conf` | doubleshell's description of `solo01`: its public key, the shared WireGuard preshared key (`PresharedKey`), and its address on UDP 443. Keep it mode `600`. |
 | `~/.config/mmx/vault-passphrase-PROJECT_NAME` | The vault passphrase, written by `mmx secrets write-passphrase-file`. The person's password manager holds the same passphrase. |
 | `~/.local/bin/mmx`, `~/.local/bin/doubleshell`, `~/.local/bin/set-up-solo-services` | The three programs, at the versions `solo_software` pins. |
 
@@ -142,11 +142,14 @@ values.
 
 Each key in `secrets_vault.age`, who puts it there, and what reads it.
 `set-up-solo-services secrets generate` makes a random value inside MMX and
-never prints it, so you run it yourself. Every other key is typed by the
-person, or saved by `set-up-solo-services cloudflare`.
+never prints it, so you run it yourself. `wireguard_preshared_key` is made
+on the laptop by `doubleshell create-preshared-key` into a mode-`600` file,
+saved through `mmx secrets set`, and never printed. Every other key is typed
+by the person, or saved by `set-up-solo-services cloudflare`.
 
 | Vault key | Comes from | Read by |
 | --- | --- | --- |
+| `wireguard_preshared_key` | `doubleshell create-preshared-key`, saved through `mmx secrets set` | WireGuard on `solo01` (and `~/.config/doubleshell/solo01.conf` on the laptop) |
 | `cloudflare_tunnel_token` | `set-up-solo-services cloudflare` | `cloudflared` on `solo01` |
 | `pgbackrest_r2_access_key_id`, `pgbackrest_r2_secret_access_key` | `set-up-solo-services cloudflare`: an R2 key for the backup bucket only, which cannot change its lock rule | pgBackRest |
 | `outside_alarm_check_in_token` | `set-up-solo-services cloudflare`, which also sets it on the Worker | `solo01`'s check-in with the outside alarm |

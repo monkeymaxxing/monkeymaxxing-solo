@@ -1,9 +1,10 @@
 # OpenSSH settings for solo01. MMX uses this file from the repository root.
 # solo01's SSH port is closed to the internet: doubleshell carries the SSH
 # connection inside WireGuard from this laptop, so no VPN interface appears
-# on the laptop. The setup writes ~/.config/doubleshell/solo01.conf (your
-# laptop's WireGuard address and solo01's public key and endpoint) and puts
-# the doubleshell program at ~/.local/bin/doubleshell. If the coding agent
+# on the laptop. The setup writes ~/.config/doubleshell/solo01.conf (mode 600:
+# your laptop's WireGuard address, solo01's public key and endpoint, and the
+# shared WireGuard preshared key) and puts the doubleshell program at
+# ~/.local/bin/doubleshell. If the coding agent
 # installed doubleshell elsewhere, it writes that full path in the
 # ProxyCommand below.
 Host solo01 10.20.1.1

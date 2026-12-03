@@ -29,6 +29,7 @@ import template_filler
 PLAYBOOKS = ["solo_server", "deploy", "restore_database", "reboot_after_updates"]
 
 BASE_KEYS_OF_SOLO_SERVER = {
+    "wireguard_preshared_key",
     "container_registry_read_only_token",
     "cloudflare_tunnel_token",
     "outside_alarm_check_in_token",
@@ -138,6 +139,15 @@ class TemplateValidatesWithMmx(unittest.TestCase):
             if entry.get("only_read_by_fleet_stages_left_out_before_the_run"):
                 continue
             self.assertIsNotNone(entry["source"], entry["key"] + " is read by a playbook but is not in the test vault")
+
+    def test_wireguard_preshared_key_stays_secret_in_mmx_explain_and_staging_file_is_removed(self):
+        project = self.filled_copy("wireguard_psk_explain")
+        explained = self.run_mmx(project, "explain", "solo_server")
+        self.assertEqual(explained.returncode, 0, explained.stdout + explained.stderr)
+        text = explained.stdout
+        self.assertIn('inputs.wireguard_preshared_key = "secret: wireguard_preshared_key"', text)
+        self.assertNotIn("test-value-of-wireguard_preshared_key", text)
+        self.assertIn('file.path = "/etc/wireguard/wg0.preshared_key"', text)
 
     CHECK_FILES_LINE = "mmwatchdog_check_files: [every_server.yml, postgres_and_backups.yml, apps_and_tunnel.yml]"
 

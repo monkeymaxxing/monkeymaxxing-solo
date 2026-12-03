@@ -30,6 +30,7 @@ typed at a hidden prompt and for each step at a company's website.
    | `pgbackrest_r2_access_key_id` and `pgbackrest_r2_secret_access_key`, or an app's `<app>_R2_ACCESS_KEY_ID` and `<app>_R2_SECRET_ACCESS_KEY` | The person deletes the R2 key named `solo-r2-backup`, or `solo-r2-<app>-uploads`, from the account API tokens at Cloudflare, then runs `set-up-solo-services cloudflare` again with the same flags as the setup. The command finds the key gone, makes a new one, and saves both values. |
    | `outside_alarm_check_in_token` | The person deletes the Worker's secret `SOLO_OUTSIDE_ALARM_TOKEN` at Cloudflare (Workers, `solo-outside-alarm`, Settings, Variables and Secrets), then runs `set-up-solo-services cloudflare` again. The command makes a new token and sets it on both sides. |
    | `cloudflare_tunnel_token` | The person refreshes the tunnel's token at Cloudflare (Zero Trust, Networks, Tunnels, `solo01`), copies the new token from the install command Cloudflare shows, and types it: `secrets set --key cloudflare_tunnel_token --replace` |
+   | `wireguard_preshared_key` | Not in place over WireGuard: both `solo01` and `~/.config/doubleshell/solo01.conf` must match during a run. See [The laptop's SSH and WireGuard keys](#the-laptops-ssh-and-wireguard-keys) below. |
    | `pgbackrest_repository_cipher_passphrase` | Not in place: every backup is encrypted with it. See [The backup passphrase](#the-backup-passphrase) below. |
 
    **Check:** `set-up-solo-services secrets list --repo-dir .` still lists

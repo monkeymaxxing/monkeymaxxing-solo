@@ -82,16 +82,25 @@ the compact map in the same reply.
    **Check:** you recorded the address. Write it into
    `public_ipv4_address` in `inventories/servers.yml`.
 
-3. **The private connection to the server.** Over the company's temporary
-   public SSH, check the server, install WireGuard, give `solo01` its own
-   WireGuard key, and start WireGuard with the laptop as its only peer. The
-   redirect from UDP 443 to WireGuard's port 51820 lets hotel and office
-   networks through. Everything here is replaced by MMX's own settings in
-   the next part.
+3. **The private connection to the server.** Generate one 256-bit WireGuard
+   preshared key on the laptop into a temporary mode-`600` file (never print
+   it into chat or logs and never pass it in process arguments), transfer it
+   to `solo01` over SSH stdin, and over the company's temporary public SSH,
+   check the server, install WireGuard, give `solo01` its own WireGuard key,
+   and start WireGuard with the laptop as its only peer and that preshared
+   key. The redirect from UDP 443 to WireGuard's port 51820 lets hotel and
+   office networks through. Everything here is replaced by MMX's own settings
+   in the next part.
 
    ```sh
    # On the laptop, in the systems repository. ADDRESS: the server's public IPv4 address.
    # LAPTOP_KEY: laptop_wireguard_public_key from inventories/servers.yml.
+   mkdir -p ~/.config/doubleshell && chmod 700 ~/.config/doubleshell
+   (umask 077 && rm -f ~/.config/doubleshell/solo01.preshared_key && ~/.local/bin/doubleshell create-preshared-key > ~/.config/doubleshell/solo01.preshared_key)
+   ssh -i ~/.ssh/solo01 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+       -o UserKnownHostsFile=~/.ssh/solo01_first_connection_known_hosts \
+       root@ADDRESS 'umask 077 && install -d -m 700 /etc/wireguard && cat > /etc/wireguard/wg0.preshared_key' \
+       < ~/.config/doubleshell/solo01.preshared_key
    ssh -i ~/.ssh/solo01 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
        -o UserKnownHostsFile=~/.ssh/solo01_first_connection_known_hosts \
        root@ADDRESS bash -s -- LAPTOP_KEY <<'SET_UP_THE_PRIVATE_CONNECTION'
@@ -99,11 +108,13 @@ the compact map in the same reply.
    laptop_wireguard_public_key=$1
    grep -q '^VERSION_ID="13"$' /etc/os-release || { echo "This server is not Debian 13." >&2; exit 1; }
    [ "$(uname -m)" = x86_64 ] || { echo "This server is not an x86 (amd64) server." >&2; exit 1; }
+   [ -s /etc/wireguard/wg0.preshared_key ] || { echo "Missing /etc/wireguard/wg0.preshared_key." >&2; exit 1; }
    export DEBIAN_FRONTEND=noninteractive
    apt-get update -q
    apt-get install -y -q wireguard-tools nftables
    umask 077
    [ -s /etc/wireguard/wg0.private_key ] || wg genkey > /etc/wireguard/wg0.private_key
+   preshared_key=$(tr -d '\r\n' < /etc/wireguard/wg0.preshared_key)
    cat > /etc/wireguard/wg0.conf <<WG0
    [Interface]
    PrivateKey = $(cat /etc/wireguard/wg0.private_key)
@@ -112,6 +123,7 @@ the compact map in the same reply.
 
    [Peer]
    PublicKey = $laptop_wireguard_public_key
+   PresharedKey = $preshared_key
    AllowedIPs = 10.20.10.1/32
    WG0
    cat > /etc/wireguard/wireguard_udp_443_redirect.nft <<'NFT'
@@ -126,6 +138,7 @@ the compact map in the same reply.
    NFT
    nft -f /etc/wireguard/wireguard_udp_443_redirect.nft
    systemctl enable --now wg-quick@wg0
+   rm -f /etc/wireguard/wg0.preshared_key
    echo "solo01_wireguard_public_key=$(wg pubkey < /etc/wireguard/wg0.private_key)"
    echo "solo01_ssh_host_key=$(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
    SET_UP_THE_PRIVATE_CONNECTION
@@ -138,30 +151,40 @@ the compact map in the same reply.
    - Add `solo01`'s identity under its WireGuard address to
      `ssh/known_hosts`, below the comment line, as
      `10.20.1.1 ssh-ed25519 AAAA...`.
-   - Write the laptop's doubleshell file, which holds no secret:
+   - Write the laptop's doubleshell file with mode `600` (`umask 077`). It
+     holds the shared WireGuard preshared key (`PresharedKey`), so never
+     print it or pass the key in process arguments:
 
      ```sh
      # On the laptop. SOLO01_KEY: solo01's WireGuard public key. ADDRESS: its public IPv4 address.
-     mkdir -p ~/.config/doubleshell && chmod 700 ~/.config/doubleshell
-     cat > ~/.config/doubleshell/solo01.conf <<'DOUBLESHELL'
+     (
+     umask 077
+     rm -f ~/.config/doubleshell/solo01.conf
+     preshared_key=$(tr -d '\r\n' < ~/.config/doubleshell/solo01.preshared_key)
+     cat > ~/.config/doubleshell/solo01.conf <<DOUBLESHELL
      [Interface]
      Address = 10.20.10.1/32
 
      [Peer]
      PublicKey = SOLO01_KEY
+     PresharedKey = ${preshared_key}
      Endpoint = ADDRESS:443
      AllowedIPs = 10.20.1.1/32
      DOUBLESHELL
+     )
      ```
 
      The file has no `PrivateKey` line: doubleshell uses the laptop's key
-     from step 1.
+     from step 1. Keep `~/.config/doubleshell/solo01.preshared_key` only
+     until step 5 saves `wireguard_preshared_key` into `secrets_vault.age`
+     and deletes the temporary file.
 
    Delete `~/.ssh/solo01_first_connection_known_hosts` once the
    check below passes: nothing uses the public SSH port again.
 
    **Check:** `ssh -F ssh/config root@10.20.1.1 hostname`, run in the
-   systems repository, prints the server's name. This proves SSH through
+   systems repository, prints the server's name, and
+   `~/.config/doubleshell/solo01.conf` has mode `600`. This proves SSH through
    WireGuard on UDP 443 works before the next part closes the public SSH
    port. Mark `solo01_is_a_debian_13_server_with_a_public_address` and
    `mmx_and_doubleshell_are_installed_on_the_laptop` `done` in the
@@ -219,11 +242,22 @@ the compact map in the same reply.
 
    The command creates the empty vault and writes the passphrase to
    `~/.config/mmx/vault-passphrase-acme_systems`, readable by the person
-   only, outside the repository. Commit `secrets_vault.age`.
+   only, outside the repository. Next, save the WireGuard preshared key from
+   step 3 into `secrets_vault.age` through standard input (never print it or
+   pass it in process arguments), delete the temporary key file on the
+   laptop, and commit `secrets_vault.age`:
+
+   ```sh
+   # On the laptop, in the systems repository, with the two settings of "Running MMX from the laptop".
+   mmx secrets set --vault secrets_vault.age wireguard_preshared_key < ~/.config/doubleshell/solo01.preshared_key
+   rm -f ~/.config/doubleshell/solo01.preshared_key
+   ```
 
    **Check:** `head -n 1 secrets_vault.age` prints
-   `age-encryption.org/v1`, and `mmx secrets list-keys` runs without a
-   prompt. The person confirmed the passphrase is in the password manager.
+   `age-encryption.org/v1`, `mmx secrets list-keys` lists
+   `wireguard_preshared_key` without a prompt, and
+   `~/.config/doubleshell/solo01.preshared_key` is deleted. The person
+   confirmed the passphrase is in the password manager.
 
 6. **Cloudflare.** One command sets up the domain's DNS records, the cache
    rule, the tunnel, the R2 buckets with the backup bucket's 14-day lock,
@@ -382,10 +416,11 @@ the compact map in the same reply.
 ## If something is different
 
 - **The company's server logs in as another user,** such as `debian`, and
-  refuses `root` (step 3): run the same command as that user with
-  `sudo bash -s --` in place of `bash -s --`. The next part's run uses
-  `root`, so first copy the SSH key to root:
-  `sudo install -m 600 -D ~/.ssh/authorized_keys /root/.ssh/authorized_keys`.
+  refuses `root` (step 3): first copy the SSH key to root
+  (`sudo install -m 600 -D ~/.ssh/authorized_keys /root/.ssh/authorized_keys`)
+  so the next part's run can use `root`, then run both step 3 SSH commands
+  as that user with `sudo sh -c 'umask 077 && install -d -m 700 /etc/wireguard && cat > /etc/wireguard/wg0.preshared_key'`
+  and `sudo bash -s --` in place of the root commands.
 - **The company has its own firewall in front of the server** (step 3):
   ask the person to allow UDP 443 and UDP 51820 in, then check again.
 - **The server is not Debian 13, or is Arm** (step 3): the command stops

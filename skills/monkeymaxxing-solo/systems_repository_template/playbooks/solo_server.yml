@@ -346,6 +346,7 @@ fleet_stages:
           wireguard_listen_port: "{{ .vars.wireguard_listen_port }}"
           laptop_private_ip: "{{ .vars.laptop_private_ip }}"
           laptop_wireguard_public_key: "{{ .vars.laptop_wireguard_public_key }}"
+          wireguard_preshared_key: "{{ .secrets.wireguard_preshared_key }}"
           root_ssh_public_keys: "{{ .vars.root_ssh_public_keys }}"
           mmwatchdog_release: "{{ .vars.solo_software.mmwatchdog }}"
 
