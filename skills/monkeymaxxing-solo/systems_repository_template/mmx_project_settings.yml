@@ -139,7 +139,7 @@ vars:
   # The pinned release of each program the server downloads or your laptop
   # installs. A SHA-256 of zeros marks a copy of a checkout that is not a
   # release: playbooks/solo_server.yml refuses it before it changes anything.
-  # These are the releases the Monkeymaxxing Stack v0.8.2 was tested with.
+  # These are the releases the Monkeymaxxing Stack v0.9.0 was tested with.
   solo_software:
     mmx:
       version: "0.2.3"
@@ -150,18 +150,18 @@ vars:
     # archive. laptop_archive_sha256 gives each laptop platform's archive,
     # doubleshell-VERSION-PLATFORM.tar.gz beside download_url.
     doubleshell:
-      version: "0.1.3"
-      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.1.3/doubleshell-0.1.3-linux-amd64.tar.gz
-      sha256: "c16badefdc4bfd0a03e07975bb1378643d62b16a9d41e21fe49f6c7f62056e1c"
+      version: "0.2.0"
+      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.2.0/doubleshell-0.2.0-linux-amd64.tar.gz
+      sha256: "b87b51c3de92a4cf7482a7bd1a0c09a3fd1840cd838a4403f91334329d196c87"
       laptop_archive_sha256:
-        linux-amd64: "c16badefdc4bfd0a03e07975bb1378643d62b16a9d41e21fe49f6c7f62056e1c"
-        linux-arm64: "bc947b1299b53fc30cbcb4ecaf55eb8e93e232d59a4750bf86fa9aceaa70d2af"
-        macos-amd64: "a164a4bd6a806c15be2501bda6e881db82b784513e130be72790f9a9bf058be9"
-        macos-arm64: "ff885b9b58d4f832bd9c67c70e0e089d1b64d4b647c16bc6f096c69ab9aa423f"
+        linux-amd64: "b87b51c3de92a4cf7482a7bd1a0c09a3fd1840cd838a4403f91334329d196c87"
+        linux-arm64: "96635a6489ced134a19527270bf23a27eaf227d3deef1ffb15964fe001c58848"
+        macos-amd64: "84fd007cd16d9b5dbfc25599a232d70189c56137c1e7e00e94135cbf6dc543f9"
+        macos-arm64: "93693ec51f57facefb7beeea86fd0a125a2bcdde98a2732b77f48a1cedb55127"
     mmwatchdog:
-      version: "0.5.2"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.5.2/mmwatchdog-0.5.2-linux-amd64.tar.gz
-      sha256: "8e1258d3c1e926395ba471295d0df218125fb97c3c4f8def1a93116e6728a3a0"
+      version: "0.5.3"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.5.3/mmwatchdog-0.5.3-linux-amd64.tar.gz
+      sha256: "7c388d85a68b90809cdd04df727ff1227941e288bab0d2b520bff06fc561f16f"
 
   # Plain Postgres from Debian 13, one cluster named main. Debian 13 ships
   # Postgres 17, supported with security fixes until November 2029. A major
