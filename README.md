@@ -44,11 +44,12 @@ Cloudflare (free plan): DNS, cache, attack filter, tunnel,
   containers, and address. Releases start the new version beside the old
   one, check its health URL, and switch with no downtime. A rollback is
   the same step with the previous version.
-- **The front door:** a Cloudflare Tunnel, so `solo01` opens no web port.
-  Cloudflare caches what it can and filters attack traffic.
+- **The front door:** a Cloudflare Tunnel (with post-quantum key exchange), so
+  `solo01` opens no web port. Cloudflare caches what it can and filters attack
+  traffic.
 - **SSH:** [doubleshell](https://github.com/monkeymaxxing/doubleshell)
-  carries SSH through WireGuard on UDP 443. Port 22 is closed to the
-  internet.
+  routes SSH through WireGuard on UDP 443 with a 256-bit preshared key for
+  post-quantum protection. Port 22 is closed to the internet.
 - **Backups:** pgBackRest sends every database change to Cloudflare R2,
   encrypted, with a full backup each week and a smaller one each night. An
   R2 Bucket Lock prevents anyone from deleting a backup for 14 days, so a
