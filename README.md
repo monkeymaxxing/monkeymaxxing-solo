@@ -171,7 +171,7 @@ type each secret at a hidden prompt in your own terminal.
   the shared cookbook for Solo and the Stack. It holds the
   [app framework guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/tree/main/frameworks),
   the [platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/tree/main/migrations),
-  and add-on recipes for extra services and MMWatchdog check packs.
+  and add-on recipes for extra services and extra MMWatchdog checks.
 
 ## New releases and security fixes
 

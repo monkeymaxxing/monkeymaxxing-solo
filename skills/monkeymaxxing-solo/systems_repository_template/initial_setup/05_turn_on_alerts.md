@@ -123,7 +123,7 @@ the live screen.
    `part: setup` item is now `done` or `deviated`. Fill the lines marked
    "the setup fills it" in `README.md`: the site's addresses, the
    repository's link, the app's Actions page, the company's console, the
-   alert channel, and the next actions with dates, such as the first
+   alert destination, and the next actions with dates, such as the first
    weekly local restore check. Commit ("The setup is finished") and push.
 
    **Check:** `grep -n 'the setup fills it' README.md` lists nothing, and

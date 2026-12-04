@@ -192,7 +192,7 @@ of `playbooks/solo_server.yml`: one in `database_passwords` and one in
 ## Using a recipe
 
 A recipe adds something on top of Solo, such as a Redis container next to
-an app, a custom MMWatchdog check pack, or an app framework guide. The
+an app, extra MMWatchdog checks, or an app framework guide. The
 official cookbook is
 [monkeymaxxing-recipes](https://github.com/monkeymaxxing/monkeymaxxing-recipes).
 Recipes only add; Solo's core parts stay as they are.

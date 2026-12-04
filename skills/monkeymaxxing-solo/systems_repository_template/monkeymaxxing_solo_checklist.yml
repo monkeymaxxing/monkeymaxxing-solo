@@ -339,7 +339,7 @@ items:
       the old value is refused by the service that issued it.
 
 # The extensions that the person added from a recipe, such as a Redis sidecar
-# container or a custom MMWatchdog check pack. Each one is an additive item on
+# container or extra MMWatchdog checks. Each one is an additive item on
 # top of Solo's design, so it is no deviation from a core item above. The
 # coding agent adds one entry after the recipe's verification passed:
 #   id:              a short name, the same as custom_recipes/<id>.md

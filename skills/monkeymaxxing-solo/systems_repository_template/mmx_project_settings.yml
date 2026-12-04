@@ -66,8 +66,8 @@ vars:
 
   # The MMWatchdog check files that solo01 runs, from mmwatchdog_checks/. Each
   # file is one check group, and the role monitoring_and_outside_alarm installs
-  # exactly these files and removes any other check group from solo01. A
-  # check pack that a recipe adds is a file named custom_*.yml, such as
+  # exactly these files and removes any other check group from solo01. Extra
+  # checks that a recipe adds live in a file named custom_*.yml, such as
   # custom_redis.yml: add its name to this list. Reason for the custom_
   # prefix: a check file that a later Solo version adds never collides with
   # your own file. Each name is lowercase letters, digits, underscores and
